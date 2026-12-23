@@ -10,11 +10,11 @@ wait $T
 (cd cad && $PY checks.py) & A=$!
 (cd cad && $PY foot_fe.py "$V" && $PY pressure.py "$V") & B=$!
 wait $A; wait $B
-$PY bench/bench.py none "$V"                              # score, falls, loads and strength
+[ -n "${NOBENCH:-}" ] || $PY bench/bench.py none "$V"      # score, falls, loads and strength, about 15 minutes
 $PY bench/history.py > /dev/null
 $BL -b --python-exit-code 1 -P blender/scene.py > out/blender.log 2>&1 || { tail -20 out/blender.log; exit 1; }
 if [ "${1:-}" = "--video" ]; then
-  $PY sim3d/film.py out/walk.mp4 walk2 none "$V"; $PY sim3d/film.py out/lie.mp4 lie1 none "$V"
+  $PY sim3d/film.py out/walk.mp4 walk2 none "$V"; $PY sim3d/film.py out/lie.mp4 lie3 none "$V"
   ffmpeg -v error -y -i out/walk.mp4 -i out/lie.mp4 -filter_complex '[0:v][1:v]concat=n=2:v=1' -c:v libx264 -pix_fmt yuv420p -crf 22 out/how_it_works.mp4
 fi
 echo "build OK"

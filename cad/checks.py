@@ -26,5 +26,9 @@ def section_stress():
                 worst = max(worst, max((abs(a*(v.X-o.x)+b*(v.Y-o.y))+N/(V/h), z) for v in cut.Vertices()))
     return worst
 sig, zw = section_stress(); s["forearm_real_section"] = sig; print(f"  weakest real forearm section at z={zw} mm")
-for n, v in s.items(): print(f"  {n}: {v:.1f} MPa, safety {40/v:.1f}{'   <-- WEAK' if 40/v < 1.5 else ''}")
-sys.exit(any(40/v < 1.5 for v in s.values()))
+import json; from pathlib import Path; MATS = json.loads((Path(__file__).resolve().parent.parent/'materials.json').read_text()); mt = P.get('material', {})
+PART = dict(swing_stop_on_tongue='mount', tongue_root_bending='mount', swing_band_arm='mount', swing_stop_on_plates='upper', elbow_axle_on_plates='upper')
+def limit(n): q = PART.get(n, 'forearm'); m = MATS[mt.get(q, 'PETG-HF')]; return m['wet']*m['z' if q == 'mount' else 'xy']      # damp plastic; the mount is judged across its layers, the weak way
+bad = [n for n, v in s.items() if limit(n)/v < 1.5]
+for n, v in s.items(): print(f"  {n}: {v:.1f} of {limit(n):.0f} MPa, safety {limit(n)/v:.1f}{'   <-- WEAK' if n in bad else ''}")
+sys.exit(bool(bad))
