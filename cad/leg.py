@@ -7,9 +7,9 @@ import cadquery as cq
 from cadquery import Solid, Vector, Workplane as WP
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = os.environ.get("DESIGN") or sorted((ROOT/"designs").glob("v*.json"))[-1].stem
+VERSION = os.environ.get("DESIGN") or sorted((ROOT/"designs").glob("v*.json"), key=lambda p: [int(n) for n in p.stem[1:].split('.')])[-1].stem
 P = json.loads((ROOT/f"designs/{VERSION}.json").read_text())
-S, E, A, L, F = P["S"], P["E"], P["anchor"], P["link_pin"], P["front"]; TIP = (E[0]-P["lever"], E[1]); C = P["cant"]
+S, E, A, L, F = P["S"], P["E"], P["anchor"], P["link_pin"], P["front"]; TIP = (E[0]-P["lever"], E[1]); C = P["cant"]; TOP = P.get("top", 44.0); FW = P.get("foot_w", 34.0)/2; OUT = P.get('outer_links', False); X = P.get("foot_x", 0.0)      # X: foot ahead of the shoulder axle
 
 def cyl(c, r, y0, y1): return WP(obj=Solid.makeCylinder(r, y1-y0, Vector(c[0], y0, c[1]), Vector(0, 1, 0)))
 def box(x0, x1, y0, y1, z0, z1): return WP(obj=Solid.makeBox(x1-x0, y1-y0, z1-z0, Vector(x0, y0, z0)))
@@ -36,77 +36,118 @@ def torso(grow=0.0):
 def mount():
     """Tongue (carries the leg) + cradle that wraps the lower chest from the side to the breastbone."""
     b = P["body"]; x0, x1 = b["x"]; x, z = S; cy, cz = b["c"][1:]
-    skin = torso(); cradle = torso(4).intersect(box(x0, x1, -40, cy, 150, z+48)).cut(skin); thick = torso(9)
+    skin = torso(); cradle = torso(4).intersect(box(x0, x1, -40, cy, 150, z+TOP+4)).cut(skin); thick = torso(9)
     ribs = None
     for rx in (-34, 22):
         r = thick.intersect(box(rx, rx+7, 24, cy-12, 150, z-18)).cut(skin); ribs = r if ribs is None else ribs.union(r)
-    tongue = cyl(S, 24, -9.5, 9.5).union(box(-24, 24, -9.5, 9.5, z, z+44))
-    tongue = tongue.union(poly([(-34, z+22), (24, z+22), (24, z+44), (-34, z+44)], -9.5, 40))      # shoulder that joins the cradle
-    arm = hull([((20, z+22), 12), (F, 6)], -9.5, 9.5)
-    arm = arm.cut(box(F[0]-9, F[0]+9, -5.5, 5.5, F[1]-9, F[1]+7))                                 # fork for the swing bands
+    tongue = cyl(S, 24, -9.5, 9.5).union(box(-24, 24, -9.5, 9.5, z, z+TOP))
+    tongue = tongue.union(poly([(-34, z+18), (24, z+18), (24, z+TOP), (-34, z+TOP)], -9.5, 40))      # shoulder that joins the cradle
+    arm = hull([((14, z+TOP-10), 10), (F, 6)], -9.5, 9.5)
+    slot = None; lo, hi = P["stop"]
+    for d in range(int(lo), int(hi)+1, 6):                                                      # room for the swing bands at every angle
+        t = math.radians(d); x1, z1 = L[0]-S[0], L[1]-S[1]; q = (x1*math.cos(t)+z1*math.sin(t), z-x1*math.sin(t)+z1*math.cos(t))
+        h = hull([(F, 6.5), (q, 3.5)], -5.5, 5.5); slot = h if slot is None else slot.union(h)
+    if not OUT: tongue = tongue.cut(slot); arm = arm.cut(slot)
     m = tongue.union(arm).cut(skin).union(cradle).union(ribs)
+    if OUT: m = m.cut(slot.translate((0, 19.5, 0)).intersect(box(-90, 90, 16.5, 23, 150, 400)))      # inner swing band runs beside the plate
     m = m.cut(cyl(S, 4.6, -20, 12))
     for a, c in ((-9.5, -4.5), (4.5, 9.5)): m = m.cut(cyl(S, 8.05, a, c))
     lo, hi = P["stop"]
     for i in range(73):
         t = math.radians(lo+(hi-lo)*i/72); m = m.cut(cyl((-16*math.sin(t), z-16*math.cos(t)), 4.2, -12, 12))
     m = m.cut(cyl(F, 2.1, -20, 20))
-    up, fo = upper(), forearm()                                       # clearance for the leg swung fully back
-    tip = cyl(TIP, 3.2, -22, 22)
-    for d in (hi-14, hi-7, hi, hi+1):
-        m = m.cut(rot(up, S, d))
-        for q in (60, 72, 85): m = m.cut(rot(rot(fo.union(tip), E, -q), S, d))
+    up, fo = upper(), forearm(); hw = hardware(); fm = P["flex_max"]                      # clearance for the leg at every shoulder angle
+    pins = cyl(A, 4.0, -22.5, 22.5).union(cyl(L, 3.6, -22.5 if OUT else -16.6, 22.5 if OUT else 16.6)); tip = cyl(TIP, 3.6, -22.5, 22.5)
+    for d in [lo-1]+list(range(int(lo)+4, int(hi)-3, 5))+[hi-5, hi, hi+1]:
+        m = m.cut(rot(up, S, d)).cut(rot(pins, S, d))
+        if d > 20:
+            for q in (60, 80, fm): m = m.cut(rot(rot(fo.union(tip), E, -q), S, d))
     m = WP(obj=max(m.solids().vals(), key=lambda q: q.Volume()))
-    for hx in (-60, -48):                                                                       # vest rivets / straps
-        for ang in (195, 230, 262):
-            q = math.radians(ang); m = m.cut(WP(obj=Solid.makeCylinder(2.1, 110, Vector(hx, cy, cz), Vector(0, math.cos(q), math.sin(q)))))
+    for x, a in SCREWS: m = m.cut(radial(x, a, 2.1))
     return m
+
+def sector(a0, a1, x0, x1):
+    """wedge of the chest between two ellipse angles (180 right side, 270 breastbone, 360 left side)"""
+    (_, cy, cz), (_, ry, rz) = P["body"]["c"], P["body"]["r"]; q = [math.radians(a0+(a1-a0)*i/24) for i in range(25)]
+    return polyx([(cy, cz)]+[(cy+2*ry*math.cos(t), cz+2*rz*math.sin(t)) for t in q], x0, x1)
+
+def vest(inner, outer, grow=0.0):
+    v = P["vest"]; x0, x1 = v["x"]; a0, a1 = v["ang"]; g = grow
+    reg = sector(a0-g, a1+g, x0-g, v["front_x"]).union(sector(a0-g, v["front_ang"]+g, v["front_x"]-1, x1+g))
+    return torso(outer).cut(torso(inner)).intersect(reg)
+
+def radial(x, ang, rad, length=130):
+    (_, cy, cz), q = P["body"]["c"], math.radians(ang); return WP(obj=Solid.makeCylinder(rad, length, Vector(x, cy, cz), Vector(0, math.cos(q), math.sin(q))))
+SCREWS = [(-60, 195), (-60, 230), (-60, 262), (-48, 195), (-48, 230), (-48, 262), (14, 244), (14, 264)]
+
+def vest_shell():
+    v = P["vest"]; s = vest(-v["shell"], 0)
+    for x, a in SCREWS: s = s.cut(radial(x, a, 2.1))
+    for x in range(-138, 30, 16):                                         # air holes, away from screws and scar side
+        for a in range(212, 326, 13):
+            if (x > v["front_x"]-10 and a > v["front_ang"]-9) or any(abs(x-q)+1.4*abs(a-b) < 17 for q, b in SCREWS): continue
+            s = s.cut(radial(x, a, 4.5))
+    for x in v["straps"]:                                                 # 26 x 4 mm strap slots, 9 mm from the edge
+        for a in (v["ang"][0]+8, (v["front_ang"] if x > v["front_x"] else v["ang"][1])-8):
+            for k in range(-11, 12, 2): s = s.cut(radial(x+k, a, 2.0))
+    return WP(obj=max(s.solids().vals(), key=lambda q: q.Volume()))
+
+def vest_pad():
+    """soft foam, cut by hand: template. The window keeps all load off the scar."""
+    v = P["vest"]; f = v["relief"]; return vest(-v["shell"]-v["pad"], -v["shell"], 2.0).cut(box(*f["x"], -60, P["body"]["c"][1], *f["z"]))
 
 def upper():
     """Fork: two plates outside the tongue and the forearm head, joined by one web."""
     u = None; ex, ez = E
     for a, b in ((-16.5, -10), (10, 16.5)):
-        q = hull([(S, 13), (A, 7), (E, 14), (L, 6)], a, b).union(hull([(S, 13), ((0, S[1]-16), 9)], a, b)); u = q if u is None else u.union(q)
-    u = u.union(poly([(ex+a, ez+b) for a, b in ((-18, 17), (3.5, 17), (11.5, 23), (15.5, 27), (3.5, 26.5), (-18, 31))], -10, 10))
-    u = u.union(poly([(TIP[0]-6, ez+9), (ex-15, ez+9), (ex-12.5, ez+18), (ex-12.5, ez+31), (TIP[0]-1, ez+27)], -9.5, 9.5))     # extension stop, 1.5 mm TPU pad below
+        q = hull([(S, 13), (A, 7), (E, 14), (L, 5.5)], a, b); u = q if u is None else u.union(q)
+    u = u.union(poly([(TIP[0]-6, ez+9), (ex-15.5, ez+9), (ex-12, ez+15), (ex-3, ez+19), (ex-3, ez+24), (ex-14, ez+28), (TIP[0]-2, ez+24)], -10, 10))      # web = extension stop, 1.5 mm TPU pad below
     u = u.cut(cyl(S, 24.6, -9.9, 9.9)).cut(cyl(E, 16.2, -9.9, 9.9))
     u = u.cut(cyl(S, 4.1, -20, 20)).cut(cyl(E, 4.1, -20, 20)).cut(cyl(A, 2.6, -20, 20)).cut(cyl(L, 2.1, -20, 20))
-    room = poly([(E[0]-14.6, E[1]), (E[0]+14.6, E[1]), (14, 74), (-14, 74)], -9.8, 9.8)      # clearance for the folded forearm
-    for d in (70, 76, 82, 88): u = u.cut(rot(room, E, -d))
+    room = poly([(E[0]-16.6, E[1]), (E[0]+11.6, E[1]), (X+14, 74), (X-14, 74)], -9.8, 9.8)      # clearance for the folded forearm
+    for d in range(66, int(P['flex_max'])+4, 4): u = u.cut(rot(room, E, -d))
     inner = forearm()
-    for d in (72, 79, 86): u = u.cut(rot(inner, E, -d))
+    for d in [*range(68, int(P['flex_max'])+3, 4), P['flex_max']]: u = u.cut(rot(inner, E, -d))
+    for d in range(0, 13, 4): u = u.cut(rot(cyl(TIP, 3.2, -20, 20), E, -d))
     return u.cut(cyl((0, S[1]-16), 4.1, -20, 20))
 
 def forearm():
-    ex, ez = E; zb = 42+P["spacer"]
+    BEND = P.get('bend', 32); ex, ez = E; zb = 42+P["spacer"]
     f = cyl(E, 15.5, -9.5, 9.5).union(cyl(TIP, 6.5, -9.5, 9.5)).union(box(TIP[0], ex, -9.5, 9.5, ez-7, ez+7))
     f = f.union(poly([(TIP[0]-4, ez-5.5), (ex, ez-5.5), (ex-6, ez-42)], -9.5, 9.5))
-    xz = poly([(ex-14, ez), (ex+14, ez), (13, 74), (-13, 74)], -70, 70)
-    yz = polyx([(-9.5, ez), (9.5, ez), (9.5, ez-32), (C+9.5, 92), (C+9.5, 74), (C-9.5, 74), (C-9.5, 88), (-9.5, ez-40)], -70, 70)
+    xz = poly([(ex-16, ez), (ex+11, ez), (X+13, 74), (X-13, 74)], -70, 70)
+    yz = polyx([(-9.5, ez), (9.5, ez), (9.5, ez-BEND), (C+9.5, 92), (C+9.5, 74), (C-9.5, 74), (C-9.5, 88), (-9.5, ez-BEND-8)], -70, 70)
     f = f.union(xz.intersect(yz))
-    f = f.union(box(-11, 11, C-8, C+8, zb, 76))
-    f = f.cut(poly([(ex, ez-29), (ex+7, ez-29), (3, 92), (-4, 92)], -70, 70))
+    f = f.union(box(X-11, X+11, C-8, C+8, zb, 76))
+    if not P.get('solid_fore'): f = f.cut(poly([(ex, ez-29), (ex+7, ez-29), (X+3, 92), (X-4, 92)], -70, 70))
+    if P.get("flange"):                                                       # wide rear flange: the plates never reach it, so the leg gets stiffer but not thicker
+        w, e0, e1 = P["flange"]; n = math.dist(E, (X, 74)); ux, uz = (X-ex)/n, (74-ez)/n; q = lambda a, o: (ex+a*ux+o*uz, ez+a*uz-o*ux)      # a: along the forearm, o: behind its axis
+        f = f.union(poly([q(e0, 14.5), q(e0, 11), q(e0+18, 6), q(e1, 6), q(e1+14, 13)], -w, w))
     f = f.cut(cyl(E, 4.6, -20, 20))
     for a, b in ((-9.5, -4.5), (4.5, 9.5)): f = f.cut(cyl(E, 8.05, a, b))
     slot = box(-2.6, 2.6, C-20, C+20, 53, 65).union(cyl((0, 53), 2.6, C-20, C+20)).union(cyl((0, 65), 2.6, C-20, C+20))
-    return f.cut(cyl(TIP, 2.6, -20, 20)).cut(slot)
+    return f.cut(cyl(TIP, 2.6, -20, 20)).cut(slot.translate((X, 0, 0)))
 
 def foot():
-    f = poly([tuple(q) for q in P['sole']], C-17, C+17).edges("|Y").fillet(1.5).cut(box(-11.2, 11.2, C-8.2, C+8.2, 42, 80)).cut(cyl((0, 59), 2.6, 0, 90))
-    for c, r in (((-15, 20), 8), ((4, 19), 9), ((23, 19), 8), ((-6, 34), 4), ((16, 35), 5)): f = f.cut(cyl(c, r, 0, 90))
-    return f
-def spacer(): return box(-10.8, 10.8, C-7.8, C+7.8, 42, 42+P["spacer"])
+    f = poly([(q[0]-X, q[1]) for q in P['sole']], C-FW, C+FW).edges("|Y").fillet(1.5).cut(box(-11.2, 11.2, C-8.2, C+8.2, 42, 80)).cut(cyl((0, 59), 2.6, 0, 90))
+    for x0, x1, z0, z1 in P.get("slots", []):                                 # zig-zag spring
+        q = (z1-z0)/2; f = f.cut(hull([((x0+q, (z0+z1)/2), q), ((x1-q, (z0+z1)/2), q)], 0, 90))
+    for x, z, q in P.get("holes", []): f = f.cut(cyl((x, z), q, 0, 90))
+    return f.translate((X, 0, 0))
+def spacer(): return box(X-10.8, X+10.8, C-7.8, C+7.8, 42, 42+P["spacer"])
 
 def hardware():
     h = dict(shoulder_axle=cyl(S, 4, -19, 18), stop_pin=cyl((0, S[1]-16), 4, -17, 17), elbow_axle=cyl(E, 4, -20, 20),
-             front_pin=cyl(F, 2, -9.5, 9.5), link_pin=cyl(L, 2, -16.5, 16.5), lever_pin=cyl(TIP, 2.5, -21.5, 21.5),
-             anchor_out=cyl(A, 2.5, -21.5, -10.2), anchor_in=cyl(A, 2.5, 10.2, 21.5), foot_bolt=cyl((0, 59), 2.5, C-19, C+19))
+             lever_pin=cyl(TIP, 2.5, -21.5, 21.5),
+             anchor_out=cyl(A, 2.5, -21.5, -10.2), anchor_in=cyl(A, 2.5, 10.2, 21.5), foot_bolt=cyl((X, 59), 2.5, C-19, C+19))
+    h.update(dict(front_pin=cyl(F, 2, -21.5, 21.5), link_out=cyl(L, 2, -21.5, -10.2), link_in=cyl(L, 2, 10.2, 21.5)) if OUT else dict(front_pin=cyl(F, 2, -9.5, 9.5), link_pin=cyl(L, 2, -16.5, 16.5)))
     return h
-UP, LOW = ("anchor_out", "anchor_in", "link_pin", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
-FILL = dict(mount=.55, upper=.6, forearm=.65, foot=.5, spacer=1.0)   # guess of real/solid weight; replace by slicer value
-DENS = dict(foot=1.21e-3)
+UP, LOW = ("anchor_out", "anchor_in", "link_pin", "link_out", "link_in", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
+FILL = dict(mount=.55, upper=.6, forearm=.65, foot=1.0 if P.get('slots') else .5, spacer=1.0, vest_shell=1.0, vest_pad=1.0)   # guess of real/solid weight; replace by slicer value
+DENS = dict(foot=1.21e-3, vest_pad=.06e-3)
 if __name__ == "__main__":
     parts = dict(mount=mount(), upper=upper(), forearm=forearm(), foot=foot(), spacer=spacer())
+    if P.get('vest'): parts.update(vest_shell=vest_shell(), vest_pad=vest_pad())
     for d in ("stl", "step"): 
         (ROOT/"out"/d).mkdir(parents=True, exist_ok=True); [q.unlink() for q in (ROOT/"out"/d).iterdir()]
     rep = {"params": P, "parts": {}}; bad = []
@@ -120,14 +161,19 @@ if __name__ == "__main__":
     for n, w in hw.items(): cq.exporters.export(w, str(ROOT/f"out/stl/hw_{n}.stl"), tolerance=.05)
     vol = lambda a, b: round(sum(x.Volume() for x in a.intersect(b).solids().vals()), 1)
     rep["skin_overlap"] = vol(parts["mount"], torso(-.3)); low = parts["forearm"].union(parts["foot"]); rep["elbow"] = {}; rep["shoulder"] = {}; rep["combined"] = {}
-    pins = hw["anchor_out"].union(hw["anchor_in"]).union(hw["link_pin"])
-    for d in (0, 20, 40, 60, 75, 85):
-        r = rot(low, E, -d); rep["elbow"][d] = [vol(r, parts["upper"]), vol(rot(hw["lever_pin"], E, -d), parts["upper"]), vol(r, hw["link_pin"])]
+    LK = hw["link_out"].union(hw["link_in"]) if OUT else hw["link_pin"]
+    pins = hw["anchor_out"].union(hw["anchor_in"]).union(LK)
+    for d in (0, 20, 40, 60, 75, 90, P['flex_max']):
+        r = rot(low, E, -d); rep["elbow"][d] = [vol(r, parts["upper"]), vol(rot(hw["lever_pin"], E, -d), parts["upper"]), vol(r, LK)]
     for d in [P['stop'][0], -13, 0, 23, 46, P['stop'][1]]:
         u = rot(parts["upper"], S, d); rep["shoulder"][d] = [vol(u, parts["mount"]), vol(rot(hw["stop_pin"], S, d), parts["mount"]), vol(rot(pins, S, d), parts["mount"])]
     lo, hi = P['stop']
-    for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (46, 60), (hi, 60), (hi, 85)):
+    for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (46, 60), (46, 100), (hi, 60), (hi, 80), (hi, P['flex_max'])):
         rep["combined"][f"{th}/{fl}"] = [vol(rot(rot(low.union(hw["lever_pin"]), E, -fl), S, th), parts["mount"])]
+    if P.get("vest"):
+        sh = parts["vest_shell"]; rep["vest"] = {"shell_mount": vol(sh, parts["mount"]), "shell_pad": vol(sh, parts["vest_pad"]),
+            **{f"shell_leg_{t}/{f}": vol(rot(rot(low, E, -f).union(parts["upper"]), S, t), sh) for t, f in ((P["stop"][0], 60), (0, 0), (0, 90), (40, 100), (P["stop"][1], P["flex_max"]))}}
+        if max(rep["vest"].values()) > 1: bad.append(f"vest {rep['vest']}")
     rep["fit"] = dict(forearm_foot=vol(parts["forearm"], parts["foot"]), forearm_spacer=vol(parts["forearm"], parts["spacer"]))
     rep["positive_control_overextend_8deg"] = vol(rot(low, E, 8), parts["upper"])
     clash = max(max(x) for k in ("elbow", "shoulder", "combined") for x in rep[k].values()); fit = max(rep["fit"].values())
