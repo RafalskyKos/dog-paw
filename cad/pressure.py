@@ -23,11 +23,11 @@ def gap(D, reg, P):
     f = (P[:, 0] > reg.get('front_x', 999)); e = np.where(f, np.minimum(e, (reg.get('front_ang', 999)-a)*1.45), e); g = reg.get('relief')
     if g: e = np.where((P[:, 2] < g['z'][1]) & (P[:, 1] < D['body']['c'][1]), np.minimum(e, np.hypot(np.maximum(np.maximum(g['x'][0]-P[:, 0], P[:, 0]-g['x'][1]), 0), np.maximum(g['z'][0]-P[:, 2], 0))), e)
     return d*np.clip(1-e/w, 0, 1)**2
-def solve(D, reg, F, at, k=None, strap=None):
+def solve(D, reg, F, at, k=None, strap=None, moment=None, full=False):
     """k: MPa/mm of pad and skin. returns peak kPa, mean kPa, share of area used, largest shell movement mm"""
     k = k or reg.get('k', .006); strap = strap or reg.get('strap_N', 12.); P, N, A = shell(D, reg); G = gap(D, reg, P); at = np.array(at, float); o = np.array(D['body']['c'], float); f0 = np.array(F, float)
     J = np.array([np.c_[np.eye(3), -np.array([[0, -q[2], q[1]], [q[2], 0, -q[0]], [-q[1], q[0], 0]])] for q in P-o])      # point motion = J @ dof
-    W = np.r_[f0, np.cross(at-o, f0)]; K0 = np.eye(6)*1e-3; K0[3:, 3:] *= 1e4
+    W = np.r_[f0, np.cross(at-o, f0)+(0 if moment is None else np.array(moment, float))]; K0 = np.eye(6)*1e-3; K0[3:, 3:] *= 1e4
     for xs in reg['straps']:                                                                      # strap: tension pulls both shell edges up over the back
         s = math.sqrt(1-((xs-o[0])/D['body']['r'][0])**2)
         for a, sg in ((reg['ang'][0], -1), (reg['front_ang'] if xs > reg.get('front_x', 999) else reg['ang'][1], 1)):
@@ -38,6 +38,7 @@ def solve(D, reg, F, at, k=None, strap=None):
         T = J-N[:, :, None]*n6[:, None, :]; K = K0+np.einsum('i,ij,ik->jk', w*on, n6, n6)+.3*np.einsum('i,iaj,iak->jk', w*on, T, T); u = np.linalg.solve(K, W+(w*on*G)@n6); g = n6@u-G; new = g > 0
         if (new == on).all(): break
         on = new
+    if full: return K                                                                           # 6x6 stiffness about the chest centre, N/mm and N*mm/rad
     p = 1000*k*np.maximum(g, 0); return p.max(), (p*A).sum()/A[on].sum(), A[on].sum()/A.sum(), np.abs(np.einsum('ijk,k->ij', J, u)).max(), P, p
 CASES = dict(standing=(41, 0, 0), step=(75, -13, 10), brake=(75, -23, -15), lie_bad=(165, 0, 0))
 def table(D, reg, **kw):

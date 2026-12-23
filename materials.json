@@ -1,0 +1,5 @@
+{"_note": "MPa, g/cm3. xy: along layers, z: across layers. fat: share of static strength allowed for a million steps (own cautious choice, see docs/materials.md). wet: share of strength left in humid use.",
+ "PETG-HF":  {"xy": 34, "z": 23, "E": 1900, "Ez": 1600, "rho": 1.28, "fat": 0.20, "wet": 1.0, "hdt": 69},
+ "PAHT-CF":  {"xy": 92, "z": 47, "E": 3860, "Ez": 2300, "rho": 1.06, "fat": 0.25, "wet": 0.85, "hdt": 190},
+ "TPU-95A":  {"xy": 24, "z": 6.4, "E": 67, "rho": 1.22},
+ "TPU-85A":  {"xy": 34, "z": 10, "E": 20, "s50": 7.2, "s100": 8.7, "rho": 1.114}}
