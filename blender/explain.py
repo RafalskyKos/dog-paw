@@ -12,7 +12,7 @@ def attach(names,p):
     for n in names: o=O[n]; mw=o.matrix_world.copy(); o.parent=p; o.matrix_parent_inverse=p.matrix_world.inverted(); o.matrix_basis=p.matrix_world.inverted()@p.matrix_world@o.matrix_basis
 sc.frame_set(1); el.rotation_euler.y=0; bpy.context.view_layer.update()
 legs=[]   # hind right, hind left, front left: (thigh pivot, shin pivot, phase)
-for n,(t,s,f),hip,knee in (('hr',(9,10,11),(-300,38,255),(-318,38,165)),('hl',(12,13,14),(-300,134,255),(-318,134,165)),('fl',(15,16,17),(0,138,262),(0,138,175))):
+for n,(t,s,f),hip,knee in (('hr',(9,10,11),(-300,46,255),(-318,46,165)),('hl',(12,13,14),(-300,142,255),(-318,142,165)),('fl',(15,16,17),(0,146,262),(0,146,175))):
     h=piv(n+'_hip',hip); k=bpy.data.objects.new(n+'_knee',None); sc.collection.objects.link(k); k.parent=h; k.location=(Vector(knee)-Vector(hip))*K; bpy.context.view_layer.update()
     attach([f'dog_{t:02}'],h); attach([f'dog_{s:02}',f'dog_{f:02}'],k); legs.append((n,h,k))
 low=[O['forearm'],O['foot']]
@@ -31,7 +31,7 @@ def state(f):
         return c,sh_,fl,N,ph,0,-.004-.010*math.cos(2*math.pi*t/.6)
     t,sh_,fl,N=U[min(f-NW,len(U))-1]; N/=137.3; ly=smooth((t-.3)/1.2)-smooth((t-2.1)/1.0)
     c='СТОИТ' if t<.3 else 'ЛОЖИТСЯ: локоть уступает и складывается' if t<1.5 else 'ЛЕЖИТ' if t<2.1 else 'ВСТАЁТ: лапа выпрямляется сама' if t<3.1 else 'СНОВА СТОИТ'
-    return c,sh_,fl,N,None,ly,.004-.165*ly
+    return c,sh_,fl,N,None,ly,.004-.182*ly
 cu=bpy.data.curves.new('cap','FONT'); cap=bpy.data.objects.new('cap',cu); sc.collection.objects.link(cap); cam=O['Cam']; cap.parent=cam
 cu.size=.23; cu.align_x='CENTER'; cap.location=(0,2.2,-10)
 m=bpy.data.materials.new('txt'); m.use_nodes=True; b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.01,.01,.01,1); cu.materials.append(m)
@@ -55,7 +55,7 @@ def setf(f):
     root.location=base+Vector((-.3*ly,0,dz*10)); bpy.context.view_layer.update()
     raw=min((o.matrix_world@v.co).z for o in low for v in o.data.vertices)
     if raw<0: root.location.z-=raw; bpy.context.view_layer.update()   # soft foot/vest compression is not drawn
-    clear=raw; fx=O['foot'].matrix_world@Vector((0,.3,0)); on=N>.03 and ly<.6; L=max(.05,2.2*N)
+    clear=raw; fx=O['foot'].matrix_world@Vector((0,.38,0)); on=N>.03 and ly<.6; L=max(.05,2.2*N)
     shaft.hide_render=head.hide_render=not on; shaft.scale.z=L/1.3; shaft.location=(fx.x,-.45,.05+L/2); head.location=(fx.x,-.45,.05+L+.12)
     c=Vector((1.6,-13,2.6)); cam.location=c; cam.rotation_euler=(Vector((-.6,.5,1.75))-c).to_track_quat('-Z','Y').to_euler()
     return clear,dz

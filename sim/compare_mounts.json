@@ -1,0 +1,113 @@
+{
+ "high_side": {
+  "score": 3.81,
+  "viable": 271.0,
+  "fold_ok": 60.0,
+  "walk_ok": 46.0,
+  "up_flex": -0.1,
+  "lie_peak": 0.66,
+  "lie_flex": 71.53,
+  "rest": 0.01,
+  "buckle": -0.08,
+  "scuff": 0.03,
+  "duty": 0.25,
+  "impulse": 0.08,
+  "peak": 0.42,
+  "swing": [
+   21.6,
+   19.4
+  ],
+  "params": {
+   "zs": 0.32,
+   "ze": 0.195,
+   "off": -0.013,
+   "short": -0.0017,
+   "F0": 35.0,
+   "k": 1032.6378,
+   "lever": 0.022,
+   "ax": 0.0098,
+   "az": 0.06,
+   "ks": 2.9109,
+   "s0": -14.0,
+   "m_up": 0.08,
+   "m_fore": 0.06,
+   "m_foot": 0.07,
+   "locked": false,
+   "stop_back": 54.832
+  }
+ },
+ "low_rigid": {
+  "score": 66.16,
+  "viable": 0.0,
+  "fold_ok": 0.0,
+  "walk_ok": 60.0,
+  "up_flex": 110.1,
+  "lie_peak": 4.84,
+  "lie_flex": 86.85,
+  "rest": 0.28,
+  "buckle": -0.53,
+  "scuff": 0.08,
+  "duty": 0.46,
+  "impulse": 0.34,
+  "peak": 1.07,
+  "swing": [
+   0.1,
+   1.6
+  ],
+  "params": {
+   "zs": 0.256,
+   "ze": 0.201,
+   "off": -0.028,
+   "short": 0.012,
+   "F0": 35.0,
+   "k": 1827.8096,
+   "lever": 0.022,
+   "ax": -0.0031,
+   "az": 0.045,
+   "ks": 3.0719,
+   "s0": -13.577,
+   "m_up": 0.045,
+   "m_fore": 0.06,
+   "m_foot": 0.07,
+   "locked": true,
+   "stop_back": 28.0455
+  }
+ },
+ "low_pivot": {
+  "score": 3.26,
+  "viable": 80.0,
+  "fold_ok": 20.0,
+  "walk_ok": 60.0,
+  "up_flex": -0.6,
+  "lie_peak": 0.88,
+  "lie_flex": 74.22,
+  "rest": 0.01,
+  "buckle": -0.26,
+  "scuff": 0.04,
+  "duty": 0.26,
+  "impulse": 0.14,
+  "peak": 0.72,
+  "swing": [
+   25.8,
+   18.1
+  ],
+  "params": {
+   "zs": 0.256,
+   "ze": 0.201,
+   "off": -0.0159,
+   "short": 0.001,
+   "F0": 55.505,
+   "k": 1706.1802,
+   "lever": 0.022,
+   "ax": 0.0082,
+   "az": 0.045,
+   "ks": 5.2172,
+   "s0": -14.0,
+   "m_up": 0.045,
+   "m_fore": 0.06,
+   "m_foot": 0.07,
+   "locked": false,
+   "stop_back": 34.3966
+  }
+ }
+}

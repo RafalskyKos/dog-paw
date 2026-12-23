@@ -12,7 +12,7 @@ V01 = dict(zs=.268, ze=.200, off=.008, short=0., F0=80., k=3000., lever=.022, ax
 def xml(p):
     zs, ze, off, sh = p['zs'], p['ze'], p['off'], p['short']
     L0 = math.hypot(p['ax']+p['lever'], p['az']); spr = L0-p['F0']/p['k']
-    rng = '-0.1 0.1' if p['locked'] else '-26 26'
+    rng = '-0.1 0.1' if p['locked'] else f"-26 {p.get('stop_back', 26)}"
     lo = ze-sh                                     # elbow-to-sole length
     pts = [(-.024, .010), (-.012, .003), (0, 0), (.013, .001), (.026, .005), (.035, .013)]
     r = .006
@@ -24,11 +24,12 @@ def xml(p):
  <geom type="sphere" size=".01" mass="1000" contype="0"/>
  <body name="mount"><joint name="vest" type="slide" axis="0 0 1" stiffness="8000" damping="60"/>
   <geom type="sphere" size=".01" mass=".1" contype="0"/>
-  <body name="upper"><joint name="sh" axis="0 1 0" range="{rng}" limited="true" stiffness="{p['ks']}" springref="{p['s0']}" damping=".02" armature="1e-5"/>
+  <body name="upper"><joint name="sh" axis="0 1 0" range="{rng}" limited="true" stiffness="{p['ks']}" springref="{p['s0']}" damping=".02" armature="1e-5" solreflimit="0.002 1"/>
    <geom type="capsule" size=".008" fromto="0 0 0 {off} 0 {ze-zs}" mass="{p['m_up']}" contype="0"/>
    <site name="a" pos="{off+p['ax']} 0 {ze-zs+p['az']}"/>
    <body name="fore" pos="{off} 0 {ze-zs}"><joint name="el" axis="0 1 0" range="-110 0" limited="true" damping=".01" armature="1e-5" solreflimit="0.004 1"/>
     <geom type="capsule" size=".008" fromto="0 0 0 {-off} 0 {-(lo-.06)}" mass="{p['m_fore']}" contype="0"/><site name="b" pos="{-p['lever']} 0 0"/>
+    <geom name="elbow" type="sphere" size=".015" mass="0" friction=".5"/>
     <body name="foot"><joint name="tpu" type="slide" axis="0 0 1" stiffness="40000" damping="80"/>
      <geom type="sphere" size=".015" pos="{-off} 0 {-(lo-.03)}" mass="{p['m_foot']}" contype="0"/>{sph}</body></body></body></body></body></worldbody>
 <tendon><spatial name="band" stiffness="{p['k']}" springlength="0 {spr:.5f}" damping="1"><site site="a"/><site site="b"/></spatial></tendon></mujoco>'''
@@ -55,11 +56,13 @@ def walk(p, v=.6, P=.6, bob=.010, sink=.004, cycles=8):
     return dict(peak=load.max()/BW, duty=on.mean(), buckle=s[on, 2].max() if on.any() else 99, scuff=load[fwd].mean()/BW if fwd.any() else 9,
                 back=s[:, 1].max(), front=-s[:, 1].min(), flex=s[:, 2].max(), impulse=load.mean()/BW), s
 
-def lie(p, back=.06, drop=.165, T=1.2):
+CHEST = .182      # chest height above the floor when standing, placeholder dog
+def lie(p, back=.06, drop=CHEST, T=1.2):
+    """Down until the chest touches the floor. rest = load still pushing into the vest while lying."""
     def tr(t):
         q = min(max((t-.2)/T, 0), 1); e = q*q*(3-2*q); de = 6*q*(1-q)/T if 0 < q < 1 else 0
         return -back*e, -back*de, 0, -drop*e, -drop*de, 0
-    o = run(p, tr, T+.5); return dict(peak=o[:, 3].max()/BW, flex=o[-1, 2])
+    o = run(p, tr, T+.5); return dict(peak=o[:, 3].max()/BW, flex=o[-1, 2], rest=o[-200:, 3].mean()/BW)
 
 if __name__ == '__main__':
     r = lambda d: {k: round(float(v), 2) for k, v in d.items()}

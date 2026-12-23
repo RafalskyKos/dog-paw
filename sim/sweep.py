@@ -9,12 +9,12 @@ BASE = dict(zs=.320, ze=.195, off=-.012, short=0., F0=80., k=1000., lever=.022, 
 GAITS = [dict(v=.4, P=.7), dict(v=.6, P=.6), dict(v=.8, P=.5), dict(v=.6, P=.6, sink=.010), dict(v=.6, P=.6, sink=0.)]
 def evaluate(p, full=False):
     L = [lie(p, b) for b in (0, .06)]
-    r = dict(lie_peak=max(l['peak'] for l in L), lie_flex=min(l['flex'] for l in L))
+    r = dict(lie_peak=max(l['peak'] for l in L), lie_flex=min(l['flex'] for l in L), rest=max(l['rest'] for l in L))
     if not full and (r['lie_peak'] > 1.3 or r['lie_flex'] < 60): return dict(r, score=99)
     W = [walk(p, **g)[0] for g in GAITS]
     r.update(buckle=max(w['buckle'] for w in W), scuff=max(w['scuff'] for w in W), duty=min(w['duty'] for w in W),
              impulse=float(np.mean([w['impulse'] for w in W])), peak=max(w['peak'] for w in W), walks=[{k: round(float(v), 3) for k, v in w.items()} for w in W])
-    r['score'] = max(0, r['lie_peak']-.8)*4+max(0, 80-r['lie_flex'])/20+max(0, r['buckle']-8)/8+r['scuff']*15+max(0, .40-r['duty'])*10+max(0, .18-r['impulse'])*15
+    r['score'] = max(0, r['rest']-.05)*20+max(0, r['lie_peak']-.8)*4+max(0, 80-r['lie_flex'])/20+max(0, r['buckle']-8)/8+r['scuff']*15+max(0, .40-r['duty'])*10+max(0, .18-r['impulse'])*15
     return r
 def job(seed):
     g = np.random.default_rng(seed); u = g.uniform
