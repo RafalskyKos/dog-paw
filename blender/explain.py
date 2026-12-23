@@ -29,9 +29,9 @@ def state(f):
         t,sh_,fl,N=W[f-1]; N/=137.3; ph=(t/.6+.3)%1
         c='ШАГ: лапа держит вес' if N>.03 else 'ПЕРЕНОС: резинка выносит лапу вперёд'
         return c,sh_,fl,N,ph,0,-.004-.010*math.cos(2*math.pi*t/.6)
-    t,sh_,fl,N=U[min(f-NW,len(U))-1]; N/=137.3; ly=smooth((t-.3)/1.2)-smooth((t-2.1)/1.0)
-    c='СТОИТ' if t<.3 else 'ЛОЖИТСЯ: локоть уступает и складывается' if t<1.5 else 'ЛЕЖИТ' if t<2.1 else 'ВСТАЁТ: лапа выпрямляется сама' if t<3.1 else 'СНОВА СТОИТ'
-    return c,sh_,fl,N,None,ly,.004-.182*ly
+    t,sh_,fl,N=U[min(f-NW,len(U))-1]; N/=137.3; ly=smooth((t-.2)/1.2)-smooth((t-1.8)/1.0)
+    c='СТОИТ' if t<.2 else 'ЛОЖИТСЯ: локоть уступает и складывается' if t<1.4 else 'ЛЕЖИТ' if t<1.8 else 'ВСТАЁТ: лапа выпрямляется сама' if t<2.8 else 'СНОВА СТОИТ'
+    return c,sh_,fl,N,None,ly,-MO['chest']*ly
 cu=bpy.data.curves.new('cap','FONT'); cap=bpy.data.objects.new('cap',cu); sc.collection.objects.link(cap); cam=O['Cam']; cap.parent=cam
 cu.size=.23; cu.align_x='CENTER'; cap.location=(0,2.2,-10)
 m=bpy.data.materials.new('txt'); m.use_nodes=True; b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.01,.01,.01,1); cu.materials.append(m)

@@ -18,7 +18,7 @@ def floor_gap(D, o, trunk, vest=8.):
 if __name__ == '__main__':
     D = design(sys.argv[1]); b = D['band']; tip = (D['E'][0]-D['lever'], D['E'][1]); A, E = D['anchor'], D['E']; d = math.dist(A, tip)
     arm = abs((tip[0]-E[0])*(A[1]-E[1])-(tip[1]-E[1])*(A[0]-E[0]))/d
-    o = run(D, dict(lock=True, mu=.0001), lambda t: (0, 0, 0, -.005*t, -.005, 0), 4.); i = np.argmax(o[:, 2] > .5); hand = b['F0']*arm/abs(E[0])
+    o = run(D, dict(lock=True, mu=.0001), lambda t: (0, 0, 0, -.005*t, -.005, 0), 4.); i = np.argmax(o[:, 2] > .5); hand = b['F0']*arm/(D.get('foot_x', 0)-E[0])
     check('fold threshold = hand calculation', abs(o[i, 3]/hand-1) < .15, f'{o[i,3]:.0f} N vs {hand:.0f} N')
     check('locked shoulder stays locked', np.abs(o[:i, 1]).max() < 1, f'{np.abs(o[:i,1]).max():.2f} deg')
     j = o[int(.2/.0005):i]; e = np.abs(j[:, 3]-j[:, 5]-sum(D['mass'].values())*9.81)[len(j)//2:]; e = np.percentile(e, 99); check('floor force = vest force + leg weight', e < .05*hand+2, f'max error {e:.1f} N')
@@ -26,9 +26,11 @@ if __name__ == '__main__':
     for back in (0., .06):
         r, o = liedown(D, {}, back=back)
         check(f'joint stops hold (back {back})', o[:, 1].max() < D['stop'][1]+3 and o[:, 1].min() > D['stop'][0]-3 and o[:, 2].max() < D['flex_max']+3, f'shoulder {o[:,1].min():.0f}..{o[:,1].max():.0f}, elbow max {o[:,2].max():.0f}')
-        tr = lambda t: -drop*(seg(t, .2, 1.2)[0]-seg(t, 1.8, 1.)[0]); g = floor_gap(D, o, tr); check(f'no real part goes through the floor (back {back})', min(g['upper'], g['forearm'], g['mount']) > -1 and g['foot'] > -3-r['lie']*BW/40, g)      # 40 N/mm: the soft foot really compresses
+        tr = lambda t: -drop*(seg(t, .2, 1.2)[0]-seg(t, 1.8, 1.)[0]); g = floor_gap(D, o, tr); check(f'no real part goes through the floor (back {back})', min(g['upper'], g['forearm'], g['mount']) > -1 and g['foot'] > -3-r["lie"]*BW/D.get("foot_k", 40), g)      # 40 N/mm: the soft foot really compresses
         h = liedown(D, dict(dt=.00025), back=back)[0]; s = liedown(D, dict(stopref=.004), back=back)[0]
         check('half time step / softer stops give the same answer', (max(abs(h['lie']-r['lie']), abs(s['lie']-r['lie'])) < .15 or min(h['lie'], r['lie'], s['lie']) > 1) and abs(h['rest']-r['rest']) < .05, f"{r['lie']:.2f} {h['lie']:.2f} {s['lie']:.2f}")
+    from robust import sample                                # v0.8 passed every average test and still jammed at 8x body weight in rare ones
+    w = [(i, liedown(D, sample(i)[0], **sample(i)[2])[0]['lie']) for i in (50172, 50496, 50237, 50005, 50144, 50542, 50090, 50220)]; w = max(w, key=lambda x: x[1]); check('no jam between the two stops in the known worst cases (limit 2.2, goal 1)', w[1] < 2.2, f'{w[1]:.2f} body weights (case {w[0]})')      # KNOWN LIMIT, not a target: v0.8 gave 8.5, v0.9 gives 2.1 in one case (elbow 3 mm off + very grippy floor). Never raise this number
     src = ls.xml; ls.xml = lambda D, q=None: src(D, q).replace('conaffinity="1"', 'conaffinity="0"'); o = run(D, {}, lambda t: (0, 0, 0, -drop*seg(t, .2, 1.2)[0], 0, 0), 1.6); ls.xml = src
     g = floor_gap(D, o, lambda t: -drop*seg(t, .2, 1.2)[0]); check('control: test notices a missing floor', min(g.values()) < -20, g)
     print('SELFTEST', 'FAIL' if bad else 'OK', bad); sys.exit(bool(bad))

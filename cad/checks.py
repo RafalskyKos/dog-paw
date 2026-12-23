@@ -1,7 +1,7 @@
 """Hand calculations at the design load (400 N + 30% back + 20% sideways). Not a substitute for a bench test."""
 import math, sys
 from leg import P, S, E, A, L, F, TIP, VERSION
-N, lev, off, c, z0 = P["design_N"], P["lever"], -E[0], P["cant"], S[1]; F0, k0, sF, sk = P["band"]["F0"], P["band"]["k"], P["swing"]["F0"], P["swing"]["k"]
+N, lev, off, c, z0 = P["design_N"], P["lever"], P.get("foot_x", 0)-E[0], P["cant"], S[1]; F0, k0, sF, sk = P["band"]["F0"], P["band"]["k"], P["swing"]["F0"], P["swing"]["k"]
 def rotp(p, o, d):
     t = math.radians(d); x, z = p[0]-o[0], p[1]-o[1]; return o[0]+x*math.cos(t)+z*math.sin(t), o[1]-x*math.sin(t)+z*math.cos(t)
 def line(p, q, o): l = math.dist(p, q); return l, abs((p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]))/l
@@ -12,5 +12,19 @@ Mb = .3*N*E[1]; Ml = N*c+.2*N*E[1]; Ms = .3*N*z0
 s = dict(forearm_fore_aft=Mb/(19*(28**3-7**3)/12/14), forearm_lateral=Ml/((28-7)*19**2/6), extension_stop=Mb/(lev+1)/((lev-9)*19),
          swing_stop_on_tongue=Ms/16/(8*19), swing_stop_on_plates=Ms/16/(8*13), elbow_axle_on_plates=(N+Mb/(lev+1))/(8*13),
          tongue_root_bending=(N*(25+c)+.2*N*(P["S"][1]+30))/(58*19**2/6), swing_band_arm=300*(F[0]-10)/(19*22**2/6))
+def section_stress():
+    """real forearm cross-sections with slot and groove; compression + both bendings at once, worst direction of push. (MPa, z)"""
+    from leg import forearm, box
+    f = forearm(); X, h, worst = P.get("foot_x", 0), .2, (0, 0)
+    for z in range(96, int(E[1])-18, 3):
+        cut = f.intersect(box(-90, 90, -40, 90, z, z+h)).combine().val(); V = cut.Volume(); o = cut.Center(); I = type(cut).matrixOfInertia(cut); sxy = -I[0][1]/h
+        syy = (I[0][0]-V*h*h/12)/h; sxx = (I[1][1]-V*h*h/12)/h; det = sxx*syy-sxy**2      # second moments of area
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                mx, my = N*(X-o.x)+sx*.3*N*z, N*(c-o.y)+sy*.2*N*z                                                                                     # moment = integral of stress*x, stress*y
+                a, b = (mx*syy-my*sxy)/det, (my*sxx-mx*sxy)/det
+                worst = max(worst, max((abs(a*(v.X-o.x)+b*(v.Y-o.y))+N/(V/h), z) for v in cut.Vertices()))
+    return worst
+sig, zw = section_stress(); s["forearm_real_section"] = sig; print(f"  weakest real forearm section at z={zw} mm")
 for n, v in s.items(): print(f"  {n}: {v:.1f} MPa, safety {40/v:.1f}{'   <-- WEAK' if 40/v < 1.5 else ''}")
 sys.exit(any(40/v < 1.5 for v in s.values()))

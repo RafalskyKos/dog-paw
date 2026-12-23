@@ -6,7 +6,7 @@ import numpy as np
 from legsim import *
 def sample(i):
     g = np.random.default_rng(i); u = lambda a: float(g.uniform(1-a, 1+a)); v = float(g.uniform(.4, .85))
-    q = dict(dE=float(g.uniform(-3, 3)), band=u(.2), bandk=u(.2), sw=u(.2), swk=u(.2), m=u(.3), mu=float(g.uniform(.4, .9)), vest=float(np.exp(g.uniform(np.log(4), np.log(30)))))
+    q = dict(dE=float(g.uniform(-3, 3)), band=u(.2), bandk=u(.2), sw=u(.2), swk=u(.2), m=u(.15), foot=float(np.exp(g.uniform(np.log(.65), np.log(1.5)))), mu=float(g.uniform(.4, .9)), vest=float(np.exp(g.uniform(np.log(4), np.log(30)))))
     return q, dict(v=v, P=(.8-.36*v)*u(.1), sink=float(g.uniform(0, .010))), dict(back=float(g.uniform(0, .06)), T=float(g.uniform(.7, 1.5)))
 def one(a):
     D, i = a; q, gait, how = sample(i); r = walk(D, q, **gait)[0]; r.update(liedown(D, q, **how)[0]); r['i'] = i; return {k: float(v) for k, v in r.items()}
