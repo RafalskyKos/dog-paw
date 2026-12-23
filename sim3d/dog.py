@@ -140,7 +140,7 @@ class Brain:
         s.ref = dict(v=0., yawrate=0., z=float(c[2]), roll=0., pitch=0., y=0., yaw=0.); s.home = {n: d.site_xpos[s.site[n]].copy()-c for n in legs}; s.t0 = 0.
         for n in legs: s.home[n] = np.array(HIP[n])-c0 if (c0 := C0+d.xmat[s.tr].reshape(3, 3)@s.com_off) is not None else 0
         for n, p in (home or {}).items(): s.home[n] = s.home[n]+np.array([p[0], p[1], 0])
-        s.cmd = dict(s.ref); s.failed = 0; s.every = .02; s.sw = {}; s.lean = 0.; s.z_up = float(c[2]); s.wr = .15
+        s.cmd = dict(s.ref); s.failed = 0; s.every = .02; s.sw = {}; s.lean = 0.; s.P0 = s.P; s.vy = 0.; s.hurry = -9.; s.reflex = True; s.z_up = float(c[2]); s.wr = .15
     def com(s): return s.w@s.d.xipos[s.own]
     def comv(s):
         c = s.d.cvel[s.own]; r = s.d.xipos[s.own]-s.d.subtree_com[s.m.body_rootid[s.own]]; w = c[:, :3]; a, b, e = w.T; x, y, z = r.T
@@ -182,6 +182,11 @@ class Brain:
         elif s.pr and s.learn:                                           # habit: average push of the prosthesis over the stride
             cyc = int((t-s.t0)/s.P); b = int(((t-s.t0)/s.P % 1)*s.nb); w = s.push(); s.acc[b] += w*min(1, .65*s.BW/max(abs(w[2]), 1e-6)); s.cnt[b] += 1
             if cyc != s.cyc: g = s.cnt > 0; s.mem[g] += s.learn*(s.acc[g]/s.cnt[g][:, None]-s.mem[g]); s.acc[:] = 0; s.cnt[:] = 0; s.cyc = cyc
+        if not s.stand and t > .8 and s.reflex:                          # pushed aside: quick short steps until the sideways slide stops, then back to its own rhythm
+            e = rpy(d.xmat[s.tr].reshape(3, 3))[2]; v = s.comv(); s.vy += (float(-math.sin(e)*v[0]+math.cos(e)*v[1])-s.vy)*DT/.03
+            if abs(s.vy) > .26 and abs(s.cmd['yawrate']) < .1: s.hurry = t
+            P = min(s.P0, .34) if t-s.hurry < .7 else s.P0
+            if P != s.P: x = (t-s.t0)/s.P; s.P += float(np.clip(P-s.P, -DT*1.5, DT*.3)); s.t0 = t-x*s.P      # the stride goes on from the same point, only faster or slower
         for k in ('v', 'yawrate', 'z', 'roll', 'pitch'): lim = dict(v=1.2, yawrate=2., z=.25, roll=.5, pitch=.5)[k]*.02; s.cmd[k] += np.clip(s.ref[k]-s.cmd[k], -lim*DT/.02, lim*DT/.02)
         s.cmd['yaw'] += s.cmd['yawrate']*DT; s.cmd['y'] = s.ref['y']
         if s.stand and s.com()[2] > .8*s.z_up and all(t-x > .4 for x in s.sw.values()):             # standing or lying: a paw left far from its place is moved back under the body, one at a time

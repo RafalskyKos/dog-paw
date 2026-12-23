@@ -14,7 +14,7 @@ class Serial:
     def map(s, f, X, **k): return [f(x) for x in X]
 KEEP = ('walk', 'fast', 'first', 'turn', 'shove', 'bump', 'lie', 'stand', 'slip')
 def quick(a):
-    name, D, seed, base, *lib = a; x, e = ad.learn(D, Serial(), lib[0] if lib else LIB, seed, gens=6, pop=10); xn = base['gaits'][seed % 3]; S = [s for s in scenes(seed*1000+300) if s[1] in KEEP and int(s[0][-1]) < (6 if s[1] == 'walk' else 4 if s[1] == 'lie' else 2)]
+    name, D, seed, base, *lib = a; x, e = ad.learn(D, Serial(), lib[0] if lib else LIB, seed, gens=4, pop=8); xn = base['gaits'][seed % 3]; S = [s for s in scenes(seed*1000+300) if s[1] in KEEP and int(s[0][-1]) < (6 if s[1] == 'walk' else 4 if s[1] == 'lie' else 2)]
     M = [scene((D, x, xn, s)) for s in S]; sc = score(M, None, base['base']); l = [m for m in M if m['kind'] == 'lie']; w = [m for m in M if m['kind'] in ('walk', 'fast')]
     r = sc['raw']; g = sc['groups']; lp = np.mean([m['lie_peak'] for m in l]); up = np.mean([m['up_ok'] for m in l]); rs = max(m['rest'] for m in l); fold = np.mean([m.get('fold_walk', 60) for m in w]); g['lie_down'] = round((.7*clip(lp, 1.5, .5)+.3*clip(np.median([m['rest'] for m in l]), .25, .06))*up, 1)
     g['firm_leg'] = round(clip(fold, 45, 5), 1); W = dict(relief=16, energy=8, natural=8, smooth=8, stable=16, first_steps=6, stand=6, lie_down=10, firm_leg=4); g.setdefault('natural', 0.); t = sum(W[k]*g[k] for k in W)/sum(W.values())
