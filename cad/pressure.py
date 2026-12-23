@@ -16,9 +16,16 @@ def shell(D, reg, h=5.):
             if f and f['x'][0] < x < f['x'][1] and f['z'][0] < p[2] < f['z'][1] and p[1] < c[1]: continue
             P.append(p); N.append(n); A.append(h*math.radians(3)*s*math.hypot(r[1]*math.sin(a), r[2]*math.cos(a)))
     return np.array(P), np.array(N), np.array(A)
-def solve(D, reg, F, at, k=.006, strap=12.):
+def gap(D, reg, P):
+    """bevelled pad edge: distance the shell must sink before the edge touches, mm. bevel = [width, depth]"""
+    if not reg.get('bevel'): return np.zeros(len(P))
+    w, d = reg['bevel']; e = np.minimum(P[:, 0]-reg['x'][0], reg['x'][1]-P[:, 0]); a = np.degrees(np.arctan2((P[:, 2]-D['body']['c'][2])/D['body']['r'][2], (P[:, 1]-D['body']['c'][1])/D['body']['r'][1])) % 360
+    f = (P[:, 0] > reg.get('front_x', 999)); e = np.where(f, np.minimum(e, (reg.get('front_ang', 999)-a)*1.45), e); g = reg.get('relief')
+    if g: e = np.where((P[:, 2] < g['z'][1]) & (P[:, 1] < D['body']['c'][1]), np.minimum(e, np.hypot(np.maximum(np.maximum(g['x'][0]-P[:, 0], P[:, 0]-g['x'][1]), 0), np.maximum(g['z'][0]-P[:, 2], 0))), e)
+    return d*np.clip(1-e/w, 0, 1)**2
+def solve(D, reg, F, at, k=None, strap=None):
     """k: MPa/mm of pad and skin. returns peak kPa, mean kPa, share of area used, largest shell movement mm"""
-    P, N, A = shell(D, reg); at = np.array(at, float); o = np.array(D['body']['c'], float); f0 = np.array(F, float)
+    k = k or reg.get('k', .006); strap = strap or reg.get('strap_N', 12.); P, N, A = shell(D, reg); G = gap(D, reg, P); at = np.array(at, float); o = np.array(D['body']['c'], float); f0 = np.array(F, float)
     J = np.array([np.c_[np.eye(3), -np.array([[0, -q[2], q[1]], [q[2], 0, -q[0]], [-q[1], q[0], 0]])] for q in P-o])      # point motion = J @ dof
     W = np.r_[f0, np.cross(at-o, f0)]; K0 = np.eye(6)*1e-3; K0[3:, 3:] *= 1e4
     for xs in reg['straps']:                                                                      # strap: tension pulls both shell edges up over the back
@@ -28,13 +35,13 @@ def solve(D, reg, F, at, k=.006, strap=12.):
             j = np.r_[d, np.cross(q, d)]; W += strap*j; K0 += 6.*np.outer(j, j)                      # strap webbing 6 N/mm
     n6 = np.einsum('ij,ijk->ik', N, J); on = np.ones(len(P), bool); w = k*A
     for _ in range(80):
-        T = J-N[:, :, None]*n6[:, None, :]; K = K0+np.einsum('i,ij,ik->jk', w*on, n6, n6)+.3*np.einsum('i,iaj,iak->jk', w*on, T, T); u = np.linalg.solve(K, W); g = n6@u; new = g > 0
+        T = J-N[:, :, None]*n6[:, None, :]; K = K0+np.einsum('i,ij,ik->jk', w*on, n6, n6)+.3*np.einsum('i,iaj,iak->jk', w*on, T, T); u = np.linalg.solve(K, W+(w*on*G)@n6); g = n6@u-G; new = g > 0
         if (new == on).all(): break
         on = new
     p = 1000*k*np.maximum(g, 0); return p.max(), (p*A).sum()/A[on].sum(), A[on].sum()/A.sum(), np.abs(np.einsum('ijk,k->ij', J, u)).max(), P, p
 CASES = dict(standing=(41, 0, 0), step=(75, -13, 10), brake=(75, -23, -15), lie_bad=(165, 0, 0))
 def table(D, reg, **kw):
-    r = {n: solve(D, reg, (fx, fy, N), (0, D['cant'], 0), **kw) for n, (N, fx, fy) in CASES.items()}; return r
+    r = {n: solve(D, reg, (fx, fy, N), (D.get('foot_x', 0), D['cant'], 0), **kw) for n, (N, fx, fy) in CASES.items()}; return r
 REG = {'v0.7 cradle': dict(x=(-70, 34), ang=(165, 270), straps=(-54, 20))}
 if __name__ == '__main__':
     D = json.loads((R/f'designs/{sys.argv[1]}.json').read_text()); rel = dict(x=(-45, 45), z=(225, 320))

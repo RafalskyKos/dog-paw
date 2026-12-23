@@ -83,7 +83,7 @@ SCREWS = [(-60, 195), (-60, 230), (-60, 262), (-48, 195), (-48, 230), (-48, 262)
 def vest_shell():
     v = P["vest"]; s = vest(-v["shell"], 0)
     for x, a in SCREWS: s = s.cut(radial(x, a, 2.1))
-    for x in range(-138, 30, 16):                                         # air holes, away from screws and scar side
+    for x in range(int(v["x"][0])+12, 30, 16):                                         # air holes, away from screws and scar side
         for a in range(212, 326, 13):
             if (x > v["front_x"]-10 and a > v["front_ang"]-9) or any(abs(x-q)+1.4*abs(a-b) < 17 for q, b in SCREWS): continue
             s = s.cut(radial(x, a, 4.5))

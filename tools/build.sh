@@ -10,6 +10,7 @@ $PY cad/leg.py                                            # writes out/stl, the 
 (cd sim && $PY motion.py "$V" && $PY selftest.py "$V") & C=$!
 wait $A; wait $B; wait $C
 (cd sim && $PY robust.py "$V" -n 400)
+(cd sim && $PY stand.py "$V")
 $BL -b --python-exit-code 1 -P blender/scene.py > out/blender.log 2>&1 || { tail -20 out/blender.log; exit 1; }
 if [ "${1:-}" = "--video" ]; then
   rm -f out/anim/f*.png; pids=()
