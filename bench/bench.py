@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 3
+VERSION = 4
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f
@@ -57,7 +57,7 @@ def scene(a):
     def s(t, b, d):
         if t == 0: b.z0 = b.com()[2]+x[11]; b.mu0 = 1
         if f: f(t, b, d)
-    r = rollout(D, q, T=T, v=v, script=s, ref=dict(roll=float(x[12]), **({'low': 1} if low else {})), dz=float(x[11]), learn=0. if nov else .35, **g); t0 = dict(stand=1.5, lie=.3, hop=.0).get(kind, 2.4); m = metrics(r, t0); m.update(kind=kind, name=name, v_ref=v); L = r['log']; F = smooth(L[:, 1:42])
+    r = rollout(D, q, T=T, v=v, script=s, ref=dict(roll=float(x[12]), **({'low': 1} if low else {})), dz=float(x[11]), learn=0. if nov else .35, **g); t0 = dict(stand=1.5, lie=.3, hop=.0).get(kind, 2.4); m = metrics(r, t0); m.update(kind=kind, name=name, v_ref=v); 'FL' in m and m.update(energy=float(ad.energy(m, g['period']))); L = r['log']; F = smooth(L[:, 1:42])
     if kind in ('turn', 'shove', 'bump'): m['drift'] = 0.
     if D and len(L) > 50:
         s = L[:, 0] >= t0; f_ = F[s]; ton = f_[:, 35:41]; pk = int(np.argmax(np.abs(f_[:, 29:32]).sum(1))) if len(f_) else 0
@@ -71,6 +71,7 @@ def score(M, D, base, strength=None, mass=None):
     K = lambda *k: [m for m in M if m['kind'] in k]; ok = lambda m: m.get('fell') is None and 'FL' in m; mean = lambda f, L, bad: float(np.mean([f(m) if ok(m) else bad for m in L])); s = {}; raw = {}
     W = K('walk', 'fast', 'slope'); b = base; raw['front_peak'] = mean(lambda m: m['FL']['peak'], W, 2.); raw['front_mean'] = mean(lambda m: m['FL']['mean'], W, 1.); raw['hind_peak'] = mean(lambda m: max(m['HL']['peak'], m['HR']['peak']), W, 2.); raw['share'] = mean(lambda m: m['pros']['mean'], W, 0.)
     s['relief'] = .5*clip(raw['front_peak'], b['front_peak'], .55)+.35*clip(raw['front_mean'], b['front_mean'], .30)+.15*clip(raw['hind_peak'], b['hind_peak']*1.3, .45)
+    raw['energy'] = mean(lambda m: m['energy'], K('walk'), 3.); s['energy'] = clip(raw['energy'], b['energy'], 1.)      # 0: as tiring as three legs, 100: as a sound dog
     raw.update(roll=mean(lambda m: m['roll'], W, 30), pitch=mean(lambda m: m['pitch'], W, 30), bob=mean(lambda m: m['bob'], W, 100), drift=mean(lambda m: m['drift'], K('walk', 'fast'), 300)); s['smooth'] = .3*clip(raw['roll'], 14, 2)+.25*clip(raw['pitch'], 14, 2)+.25*clip(raw['bob'], 70, 10)+.2*clip(raw['drift'], 200, 20)
     A = [m for m in M if m['kind'] not in ('hop',)]; falls = [m['name'] for m in A if not ok(m)]; raw['falls'] = len(falls); raw['falls_list'] = falls; H = K('turn', 'bump', 'slip', 'shove', 'first'); s['stable'] = 100*float(np.mean([ok(m) for m in H]))*(.7+.3*clip(mean(lambda m: m['roll'], H, 40), 30, 5)/100)
     if D or any(m['pros']['peak'] > .02 for m in W if ok(m)): raw['pros_peak'] = mean(lambda m: m['pros']['peak'], W, 1.4); raw['pros_mean'] = mean(lambda m: m['pros']['mean'], W, .5); s['natural'] = .7*clip(raw['pros_peak'], 1.2, .6)+.3*clip(raw['pros_mean'], .45, .30)      # a real front leg walks with a peak of about .6 and a mean of .30
@@ -86,9 +87,9 @@ def score(M, D, base, strength=None, mass=None):
         raw['fold_walk'] = mean(lambda m: m['fold_walk'], K('walk', 'fast'), 60.); s['firm_leg'] = clip(raw['fold_walk'], 45, 5)
         if strength: raw['strength'] = strength; s['strong'] = .5*clip(min(v['once'] for v in strength.values()), 1, 3)+.5*clip(min(v['million'] for v in strength.values()), .5, 1.5)
         if mass: raw['mass_g'] = mass; s['light'] = clip(mass, 700, 250)
-    W_ = dict(relief=20, natural=8, smooth=12, stable=16, first_steps=6, stand=6, lie_down=10, skin=10, firm_leg=4, strong=6, light=2); s = {k: round(v, 1) for k, v in s.items()}; return dict(total=round(sum(W_[k]*s.get(k, 0) for k in W_)/100, 1), groups=s, raw={k: (round(v, 3) if isinstance(v, float) else v) for k, v in raw.items()})
+    W_ = dict(relief=16, energy=8, natural=8, smooth=8, stable=16, first_steps=6, stand=6, lie_down=10, skin=10, firm_leg=4, strong=6, light=2); s = {k: round(v, 1) for k, v in s.items()}; return dict(total=round(sum(W_[k]*s.get(k, 0) for k in W_)/100, 1), groups=s, raw={k: (round(v, 3) if isinstance(v, float) else v) for k, v in raw.items()})
 def base_raw(M):
-    W = [m for m in M if m['kind'] in ('walk', 'fast', 'slope') and 'FL' in m]; return dict(front_peak=float(np.mean([m['FL']['peak'] for m in W])), front_mean=float(np.mean([m['FL']['mean'] for m in W])), hind_peak=float(np.mean([max(m['HL']['peak'], m['HR']['peak']) for m in W])))
+    W = [m for m in M if m['kind'] in ('walk', 'fast', 'slope') and 'FL' in m]; return dict(front_peak=float(np.mean([m['FL']['peak'] for m in W])), front_mean=float(np.mean([m['FL']['mean'] for m in W])), hind_peak=float(np.mean([max(m['HL']['peak'], m['HR']['peak']) for m in W])), energy=float(np.mean([m['energy'] for m in W if m['kind'] == 'walk'])))
 def worst_loads(M, bw):
     """largest single load (any scene) and the load of an ordinary step, for the finite-element check"""
     pick = lambda L, k: max((m[k] for m in L if k in m), key=lambda w: abs(np.array(w[3:])).sum()+50*0, default=None); every = [m for m in M if m['kind'] != 'x']; day = [m for m in M if m['kind'] == 'walk']; return {k: dict(once=pick(every, k), million=np.median([m[k] for m in day if k in m], 0).tolist()) for k in ('w_fore', 'w_ton', 'w_vest')}
