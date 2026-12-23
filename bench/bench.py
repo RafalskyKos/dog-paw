@@ -1,13 +1,14 @@
-"""BENCHMARK v1. Fixed on 2026-12-23. The same dog, the same tests, the same scoring for every design.
-Never edit scenes, limits or weights to make a design look better: a change means a new version (bench v2) and all designs run again.
+"""BENCHMARK v2. Fixed on 2026-12-23. The same tests and the same scoring for every design, three dogs that learned to walk on their own.
+v1 judged one dog: its score moved by 4 points either way depending on the walk that dog happened to learn. Scenes, limits and weights are those of v1.
+Never edit scenes, limits or weights to make a design look better: a change means a new version (bench v3) and all designs run again.
 usage: bench.py none|v0.X ... [-w workers] [-seed N]"""
 import json, math, sys, time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 1
+VERSION = 2
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f
@@ -95,11 +96,13 @@ def strength(D, L):
         mat = mats[mt.get(part, 'PETG-HF')]; ld = [(w[:3], np.array(w[3:])*1000) for w in (L[key]['once'], L[key]['million'])]; o, _ = fe3d.solve(part, D, ld, mat, 4.); out[part] = dict(once=round(fe3d.safety(o[0], mat), 2), million=round(fe3d.safety(o[1], mat, True), 2), MPa=round(o[0]['along'], 1), at=o[0]['at'], bends_mm=round(max(o[0]['moves_mm']), 1))
     return out
 if __name__ == '__main__':
-    a = sys.argv[1:]; w = int(a[a.index('-w')+1]) if '-w' in a else 8; names = [x for x in a if x == 'none' or x.startswith('v')]; seed = int(a[a.index('-seed')+1]) if '-seed' in a else 0; F = R/f'bench/results_v{VERSION}{"_s%d" % seed if seed else ""}'; F.mkdir(exist_ok=True)
+    a = sys.argv[1:]; w = int(a[a.index('-w')+1]) if '-w' in a else 8; names = [x for x in a if x == 'none' or x.startswith('v')]; seed = int(a[a.index('-seed')+1]) if '-seed' in a else 0; A = R/f'bench/results_v{VERSION}'; F = R/f'bench/results_v{VERSION}{"_s%d" % seed if seed else ""}'; F.mkdir(exist_ok=True); LIB = json.loads((R/'bench/gaits.json').read_text()); DOGS = 3
     with ProcessPoolExecutor(w) as ex:
         for n in names:
-            t = time.time(); D = None if n == 'none' else design(n); C = R/f'bench/results_v{VERSION}'/'none.json'; bs = json.loads(C.read_text()) if C.exists() else None
-            stl = None; x, e, _ = ad.adapt(D, ex, seed=seed*5000); xn = bs['gait'] if bs else x; M = list(ex.map(scene, [(D, x, xn, s) for s in scenes(seed*1000)]))
-            if D is None: r = dict(gait=list(map(float, x)), base=base_raw(M), runs=M); r['score'] = score(M, None, r['base'])
-            else: L = worst_loads(M, 0); st = strength(D, L); r = dict(gait=list(map(float, x)), loads=L, runs=M); r['score'] = score(M, D, bs['base'], st, json.loads((R/'out/geometry_report.json').read_text())['total_est_print_g'])
-            r['effort'] = e; (F/f'{n}.json').write_text(json.dumps(r, indent=1, default=float)); s = r['score']; print(f'{n}: TOTAL {s["total"]}  ({time.time()-t:.0f}s)', s['groups']); print('   ', s['raw'], flush=True)
+            t = time.time(); D = None if n == 'none' else design(n); bs = json.loads((A/'none.json').read_text()) if n != 'none' else None; D and vest_stiffness(D)
+            with ThreadPoolExecutor(DOGS) as th: G = list(th.map(lambda k: ad.learn(D, ex, LIB, seed*10+k), range(DOGS)))
+            xs = [g[0] for g in G]; J = [(D, xs[k], bs['gaits'][k] if bs else xs[k], s) for k in range(DOGS) for s in scenes(seed*1000+k*200)]; M = list(ex.map(scene, J)); each = [M[i*len(M)//DOGS:(i+1)*len(M)//DOGS] for i in range(DOGS)]
+            if D is None: r = dict(gaits=[list(map(float, x)) for x in xs], base=base_raw(M)); r['score'] = score(M, None, r['base']); b = r['base']; extra = ()
+            else: L = worst_loads(M, 0); r = dict(gaits=[list(map(float, x)) for x in xs], loads=L); b = bs['base']; extra = (strength(D, L), json.loads((R/D['parts']/'geometry_report.json').read_text())['total_est_print_g']); r['score'] = score(M, D, b, *extra)
+            r['dogs'] = [score(m, D, b, *extra)['total'] for m in each]; r['effort'] = [g[1] for g in G]; r['runs'] = [{k: v for k, v in m.items() if not k.startswith('w_')} for m in M]
+            (F/f'{n}.json').write_text(json.dumps(r, indent=None, default=float)); s = r['score']; print(f'{n}: TOTAL {s["total"]}  three dogs {r["dogs"]}  ({time.time()-t:.0f}s)', s['groups']); print('   ', s['raw'], flush=True)

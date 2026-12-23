@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent
 LAYER = dict(forearm=1, upper=1, mount=1)          # printed lying on its side: layers are stacked along y
-def mesh(part, h, step=None):
+def mesh(part, h, D):
     import gmsh, skfem
-    gmsh.initialize(); gmsh.option.setNumber('General.Terminal', 0); gmsh.model.occ.importShapes(str(step or R/f'out/step/{part}.step')); gmsh.model.occ.synchronize()
+    gmsh.initialize(); gmsh.option.setNumber('General.Terminal', 0); gmsh.model.occ.importShapes(str(R/D.get('parts', 'out')/f'step/{part}.step')); gmsh.model.occ.synchronize()
     o = gmsh.option.setNumber; o('Mesh.MeshSizeMax', h); o('Mesh.MeshSizeMin', h*.35); o('Mesh.MeshSizeFromCurvature', 10); o('Mesh.MinimumCurveNodes', 4); gmsh.model.mesh.generate(2)
     for alg in (10, 1, 4):                      # some parts trip one mesher but not another
         try: o('Mesh.Algorithm3D', alg); gmsh.model.mesh.generate(3); break
@@ -16,10 +16,10 @@ def mesh(part, h, step=None):
             if alg == 4: raise
     n, x, _ = gmsh.model.mesh.getNodes(); idx = np.zeros(int(n.max())+1, int); idx[n.astype(int)] = np.arange(len(n)); t = idx[gmsh.model.mesh.getElementsByType(4)[1].astype(int)].reshape(-1, 4); p = x.reshape(-1, 3); gmsh.finalize()
     u, inv = np.unique(t, return_inverse=True); return skfem.MeshTet(p[u].T.copy(), inv.reshape(-1, 4).T.copy())
-def voxels(part, h):
+def voxels(part, h, D):
     """cube mesh from the STL: for parts whose CAD edges upset the tetrahedra mesher"""
     import trimesh, skfem
-    s = trimesh.load(R/f'out/stl/{part}.stl'); lo, hi = s.bounds; g = [np.arange(a+h/2, b, h) for a, b in zip(lo, hi)]; C = np.stack(np.meshgrid(*g, indexing='ij'), -1); k = np.zeros(C.shape[:3], bool)
+    s = trimesh.load(R/D.get('parts', 'out')/f'stl/{part}.stl'); lo, hi = s.bounds; g = [np.arange(a+h/2, b, h) for a, b in zip(lo, hi)]; C = np.stack(np.meshgrid(*g, indexing='ij'), -1); k = np.zeros(C.shape[:3], bool)
     for j in range(len(g[1])): k[:, j] = s.contains(C[:, j].reshape(-1, 3)).reshape(k[:, j].shape)
     from scipy import ndimage; lab, n = ndimage.label(k); k = lab == np.argmax(np.bincount(lab.ravel())[1:])+1
     m = skfem.MeshHex.init_tensor(*[np.r_[x-h/2, x[-1]+h/2] for x in g]); c = m.p[:, m.t].mean(1); i = np.round((c.T-[x[0] for x in g])/h).astype(int); return m.restrict(np.flatnonzero(k[i[:, 0], i[:, 1], i[:, 2]]))
@@ -27,7 +27,7 @@ def bore(X, c, r, y=None): d = np.hypot(X[0]-c[0], X[2]-c[1]); m = (d < r+.35) &
 def solve(part, D, loads, mat, h=3.5, m=None):
     """loads: list of (force N, moment N*mm) about the elbow (forearm, upper: load at the elbow) or the axle (mount), in the frame of the part"""
     import skfem; from skfem.models.elasticity import linear_elasticity, lame_parameters; import scipy.sparse.linalg as sl, pyamg
-    vx = part == 'mount'; m = m or (voxels(part, h*.6) if vx else mesh(part, h)); e = skfem.ElementVector(skfem.ElementHexS2() if vx else skfem.ElementTetP2()); B = skfem.Basis(m, e, intorder=3 if vx else 2); E, nu = mat['E'], .35; K = linear_elasticity(*lame_parameters(E, nu)).assemble(B).tocsr()
+    vx = part == 'mount'; m = m or (voxels(part, h*.6, D) if vx else mesh(part, h, D)); e = skfem.ElementVector(skfem.ElementHexS2() if vx else skfem.ElementTetP2()); B = skfem.Basis(m, e, intorder=3 if vx else 2); E, nu = mat['E'], .35; K = linear_elasticity(*lame_parameters(E, nu)).assemble(B).tocsr()
     X = B.doflocs; P = np.stack([X[:, i::1] for i in range(1)])[0] if False else X; S, Eb, A = D['S'], D['E'], D['anchor']; TIP = (Eb[0]-D['lever'], Eb[1]); comp = np.zeros(X.shape[1], int)
     for i, name in enumerate(('u^1', 'u^2', 'u^3')):
         for dofs in (B.nodal_dofs[i::3], B.edge_dofs[i::3]) if B.edge_dofs is not None else (B.nodal_dofs[i::3],): comp[dofs.ravel()] = i

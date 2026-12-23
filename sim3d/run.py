@@ -6,6 +6,7 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
     q = {**Q0, **(q or {})}; m = build(D, q, legs, stl, show=bool(film)); d = mujoco.MjData(m); stand_pose(m, d, legs, kw.get('home')); d.qpos[2] += .001; b = Brain(m, d, legs, **kw); b.grip = min(q['mu'], .8)/.7*.9
     b.ref.update(v=v, **(ref or {})); z0 = b.com()[2]; b.ref['z'] = b.ref.get('z', z0) if ref and 'z' in ref else z0-.002+dz
     paws = {b.paw[n]: i for i, n in enumerate(legs)}; tr = m.body('trunk').id; pros = {i for i in range(m.ngeom) if 'sole' in (m.geom(i).name or '')}; chest = m.geom('chest').id; mech = {i for i in range(m.ngeom) if m.geom_contype[i] == 4}
+    PB = ((0, m.body('fore').id), (6, m.body('upper').id)) if D else (); AQ = [m.joint(x).qposadr[0] for x in ('sh', 'el')] if D else []
     n = int(T/m.opt.timestep); log = np.zeros((n, 42)); f6 = np.zeros(6); bw = b.BW; frames = []; fell = None
     for i in range(n):
         t = d.time
@@ -21,13 +22,13 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
             elif chest in g and g & mech: fm += np.linalg.norm(f6[:3])
             elif g & pros:
                 fp += F
-                for a_, nm in ((0, 'fore'), (6, 'upper')):                      # load on the forearm (about the elbow) and on the tongue (about the axle), in the part's own axes
-                    bd = d.body(nm); Rb = bd.xmat.reshape(3, 3); wr[a_:a_+3] += Rb.T@F; wr[a_+3:a_+6] += Rb.T@np.cross(k.pos-bd.xpos, F)
+                for a_, nm in PB:                      # load on the forearm (about the elbow) and on the tongue (about the axle), in the part's own axes
+                    Rb = d.xmat[nm].reshape(3, 3); xp = d.xpos[nm]; wr[a_:a_+3] += Rb.T@F; wr[a_+3:a_+6] += Rb.T@cross(k.pos-xp, F)
             elif chest in g: fc += F[2]
         e = np.degrees(rpy(d.xmat[tr].reshape(3, 3))); c, cv = b.com(), b.comv()
-        if b.pr: vest = [m.jnt_stiffness[m.dof_jntid[j]]*d.qpos[a]+m.dof_damping[j]*d.qvel[j] for a, j in zip(b.vq, b.vd)]; ang = [math.degrees(d.qpos[m.joint(x).qposadr[0]]) for x in ('sh', 'el')]
+        if b.pr: vest = b.vk*d.qpos[b.vq]+m.dof_damping[b.vd]*d.qvel[b.vd]; ang = np.degrees(d.qpos[AQ])
         else: vest, ang = [0]*6, [0, 0]
-        log[i] = np.r_[t, fz/bw, fp/bw, fc/bw, fm/bw, e, c, cv, vest[:3], vest[3:], ang, d.qvel[3:6], wr]
+        log[i] = np.concatenate([[t], fz/bw, fp/bw, [fc/bw, fm/bw], e, c, cv, vest, ang, d.qvel[3:6], wr])
         if film and i % int(1/film/m.opt.timestep) == 0: frames.append(d.qpos.copy())
         if abs(e[0]) > 50 or abs(e[1]) > 50 or not np.isfinite(c).all() or (c[2] < .13 and not (ref or {}).get('low')): fell = t; log = log[:i+1]; break
     return dict(fell=fell, bw=bw, legs=legs, P=b.P, log=log, frames=frames, m=m, failed=b.failed, brain=b)

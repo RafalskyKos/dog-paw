@@ -3,28 +3,29 @@ Real legs are driven by a balance controller (predictive, one stride ahead); the
 no commands. Geometry and mass of the prosthesis come from the same STL files that would be printed.
 Frame: x forward, y left, z up. Design file frame: x forward, y toward the dog's midline from the right, z up, mm."""
 import json, math, os
-os.environ.setdefault('OMP_NUM_THREADS', '1')
+for _k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'): os.environ.setdefault(_k, '1')
 from pathlib import Path
 import numpy as np, mujoco, osqp, scipy.sparse as sp
 R = Path(__file__).resolve().parent.parent
 G = 9.81
+MAT = json.loads((R/'materials.json').read_text())
 # --- the dog (beagle, 14 kg with four legs). Leg masses: German Shepherd data scaled by body mass, see docs/research.md
 M0, M_FORE, M_HIND = 14.0, .045, .068
 HIP = dict(FL=(0., .055, .263), FR=(0., -.055, .263), HL=(-.40, .055, .285), HR=(-.40, -.055, .285))
 LINK = dict(F=(.145, .150), H=(.165, .165))
 C0 = np.array([-.13, 0., .275])                       # trunk frame origin while standing
 
-def design(v): return json.loads((R/f'designs/{v}.json').read_text())
+def design(v): D = json.loads((R/f'designs/{v}.json').read_text()); D['parts'] = f'out/parts/{v}'; return D
 
 _ic = {}
 def _inertial(D, stl, n, o, scale=1.):
-    key = (str(stl), n, tuple(np.round(o, 6)), scale, json.dumps(D.get('rho')), (stl/f'{n}.stl').stat().st_mtime)
+    key = (str(stl), n, tuple(np.round(o, 6)), scale, json.dumps(D.get('material')), (stl/f'{n}.stl').stat().st_mtime)
     if key not in _ic: _ic[key] = _inertial0(D, stl, n, o, scale)
     return _ic[key]
 def _inertial0(D, stl, n, o, scale=1.):
     """mass, centre and inertia of a printed part, from its solid"""
     import trimesh
-    rho = D.get('rho', {}).get(n, dict(foot=1.21, vest_pad=.06).get(n, 1.27*.85))*1000*scale        # PETG 1.27 at ~85% effective fill
+    mt = D.get('material', {}).get(n); rho = (MAT[mt]['rho'] if mt else dict(foot=1.21, vest_pad=.06).get(n, 1.27*.85))*1000*scale        # default: PETG 1.27 at ~85% effective fill
     m = trimesh.load(stl/f'{n}.stl'); m.apply_scale(.001)
     if abs(m.volume) < 1e-9: return ''
     I = m.moment_inertia*rho; c = m.center_mass-np.array(o)
@@ -83,7 +84,7 @@ def prosthesis_xml(D, q, stl, show=False):
 
 Q0 = dict(mu=.7, vest=1., dE=0., band=1., sw=1., m=1., foot=1., short=0., slope=0., bump=0., mass=1.)
 def build(D=None, q=None, legs=('FL', 'HL', 'HR'), stl=None, dt=.001, show=False):
-    q = {**Q0, **(q or {})}; stl = Path(stl or R/'out/stl'); asset, body, tend = prosthesis_xml(D, q, stl, show) if D else ('', '', '')
+    q = {**Q0, **(q or {})}; stl = Path(stl or R/(D or {}).get('parts', 'out')/'stl'); asset, body, tend = prosthesis_xml(D, q, stl, show) if D else ('', '', '')
     trunk = M0*(1-2*M_FORE-2*M_HIND)*q['mass']; sl = math.radians(q['slope'])
     bump = f'<geom type="box" size=".012 1 {q["bump"]/2000}" pos="1.6 0 {q["bump"]/2000}" contype="2" conaffinity="5" friction="{q["mu"]}"/>' if q['bump'] else ''
     x = f'''<mujoco><compiler angle="degree"/><option timestep="{dt}" integrator="implicitfast" cone="elliptic" impratio="5" gravity="{-G*math.sin(sl):.5f} 0 {-G*math.cos(sl):.5f}"/>
@@ -99,6 +100,7 @@ def build(D=None, q=None, legs=('FL', 'HL', 'HR'), stl=None, dt=.001, show=False
     return mujoco.MjModel.from_xml_string(x)
 
 def rpy(M): return np.array([math.atan2(M[2, 1], M[2, 2]), math.asin(-np.clip(M[2, 0], -1, 1)), math.atan2(M[1, 0], M[0, 0])])
+def cross(a, b): return np.array([a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]])
 skew = lambda r: np.array([[0, -r[2], r[1]], [r[2], 0, -r[0]], [-r[1], r[0], 0]])
 
 def fast_qp(H, g, on, fmax, mu, L, N, it=120, sig=1e-6):
@@ -122,14 +124,14 @@ class Brain:
     def __init__(s, m, d, legs, period=.5, duty=None, phase=None, home=None, learn=.35, N=12, h=.04, fmax=2.4):
         s.m, s.d, s.legs, s.P, s.N, s.h = m, d, legs, period, N, h; s.duty = duty or dict(F=.62, H=.66); s.ph = phase or s.GAIT[len(legs)]
         s.tr = m.body('trunk').id; s.pr = 'mount' in [m.body(i).name for i in range(m.nbody)]; s.learn = learn
-        s.dof = {n: [m.joint(f'{n}_{j}').dofadr[0] for j in ('ab', 'hip', 'kn')] for n in legs}; s.site = {n: m.site(f'{n}_foot').id for n in legs}; s.paw = {n: m.geom(f'{n}_paw').id for n in legs}
+        s.mt = m.body('mount').id if s.pr else 0; s.vk = np.array([m.jnt_stiffness[m.joint(f'v{c}').id] for c in 'xyzrpw']) if s.pr else 0; s.dof = {n: [m.joint(f'{n}_{j}').dofadr[0] for j in ('ab', 'hip', 'kn')] for n in legs}; s.site = {n: m.site(f'{n}_foot').id for n in legs}; s.paw = {n: m.geom(f'{n}_paw').id for n in legs}
         s.vd = [m.joint(f'v{c}').dofadr[0] for c in 'xyzrpw'] if s.pr else []; s.vq = [m.joint(f'v{c}').qposadr[0] for c in 'xyzrpw'] if s.pr else []
         s.nb = 25; s.mem = np.zeros((s.nb, 6)); s.acc = np.zeros((s.nb, 6)); s.cnt = np.zeros(s.nb); s.cyc = 0
         # the dog itself, without prosthesis: mass, centre, inertia
         skip = set()
         for i in range(1, m.nbody):
             if m.body(i).name == 'mount' or m.body_parentid[i] in skip: skip.add(i)
-        s.own = [i for i in range(1, m.nbody) if i not in skip]; s.mass = m.body_mass[s.own].sum(); s.BW = s.mass*G; s.fmax = fmax*s.BW
+        s.own = [i for i in range(1, m.nbody) if i not in skip]; s.own = np.array(s.own); s.mass = m.body_mass[s.own].sum(); s.w = m.body_mass[s.own]/s.mass; s.BW = s.mass*G; s.fmax = fmax*s.BW
         mujoco.mj_forward(m, d); s.com_off = d.xmat[s.tr].reshape(3, 3).T@(s.com()-d.xpos[s.tr]); I = np.zeros((3, 3)); c = s.com()
         for i in s.own:
             Rm = d.ximat[i].reshape(3, 3); r = d.xipos[i]-c; I += Rm@np.diag(m.body_inertia[i])@Rm.T+m.body_mass[i]*(r@r*np.eye(3)-np.outer(r, r))
@@ -138,18 +140,16 @@ class Brain:
         for n in legs: s.home[n] = np.array(HIP[n])-c0 if (c0 := C0+d.xmat[s.tr].reshape(3, 3)@s.com_off) is not None else 0
         for n, p in (home or {}).items(): s.home[n] = s.home[n]+np.array([p[0], p[1], 0])
         s.cmd = dict(s.ref); s.failed = 0; s.every = .02; s.wr = .15
-    def com(s): b = s.own; w = s.m.body_mass[b]; return (w[:, None]*s.d.xipos[b]).sum(0)/w.sum()
+    def com(s): return s.w@s.d.xipos[s.own]
     def comv(s):
-        v = np.zeros(6); tot = np.zeros(3)
-        for i in s.own: mujoco.mj_objectVelocity(s.m, s.d, mujoco.mjtObj.mjOBJ_BODY, i, v, 0); tot += s.m.body_mass[i]*v[3:]
-        return tot/s.mass
+        c = s.d.cvel[s.own]; r = s.d.xipos[s.own]-s.d.subtree_com[s.m.body_rootid[s.own]]; w = c[:, :3]; a, b, e = w.T; x, y, z = r.T
+        return s.w@(c[:, 3:]+np.stack([b*z-e*y, e*x-a*z, a*y-b*x], 1))
     def phase(s, n, t): return ((t-s.t0)/s.P+s.ph[n]) % 1.
     def planned(s, n, t): return s.stand or s.phase(n, t) < s.duty[n[0]]
     def push(s):
         """force and moment (about the dog's centre) that the vest passes to the dog now, world axes"""
-        d, m = s.d, s.m; k = m.jnt_stiffness; w = np.zeros(6)
-        for i, (a, b) in enumerate(zip(s.vq, s.vd)): j = m.dof_jntid[b]; w[i] = k[j]*d.qpos[a]+m.dof_damping[b]*d.qvel[b]
-        M = d.xmat[s.tr].reshape(3, 3); F = M@w[:3]; p = d.xpos[m.body('mount').id]; return np.r_[F, M@w[3:]+np.cross(p-s.com(), F)]
+        d, m = s.d, s.m; w = s.vk*d.qpos[s.vq]+m.dof_damping[s.vd]*d.qvel[s.vd]
+        M = d.xmat[s.tr].reshape(3, 3); F = M@w[:3]; p = d.xpos[s.mt]; return np.concatenate([F, M@w[3:]+cross(p-s.com(), F)])
     def plan(s, t):
         m, d = s.m, s.d; N, h = s.N, s.h; c, v = s.com(), s.comv(); M = d.xmat[s.tr].reshape(3, 3); e = rpy(M); w = M@d.qvel[3:6]; r = s.cmd
         cy, sy = math.cos(e[2]), math.sin(e[2]); Rz = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1.]]); Ii = np.linalg.inv(Rz@s.I@Rz.T)

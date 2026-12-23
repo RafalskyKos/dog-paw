@@ -9,6 +9,7 @@ from cadquery import Solid, Vector, Workplane as WP
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = os.environ.get("DESIGN") or sorted((ROOT/"designs").glob("v*.json"), key=lambda p: [int(n) for n in p.stem[1:].split('.')])[-1].stem
 P = json.loads((ROOT/f"designs/{VERSION}.json").read_text())
+OUTD = ROOT/"out/parts"/VERSION      # every version keeps its own parts, so tests of different versions never mix
 S, E, A, L, F = P["S"], P["E"], P["anchor"], P["link_pin"], P["front"]; TIP = (E[0]-P["lever"], E[1]); C = P["cant"]; TOP = P.get("top", 44.0); FW = P.get("foot_w", 34.0)/2; OUT = P.get('outer_links', False); X = P.get("foot_x", 0.0)      # X: foot ahead of the shoulder axle
 
 def cyl(c, r, y0, y1): return WP(obj=Solid.makeCylinder(r, y1-y0, Vector(c[0], y0, c[1]), Vector(0, 1, 0)))
@@ -145,20 +146,23 @@ def hardware():
 UP, LOW = ("anchor_out", "anchor_in", "link_pin", "link_out", "link_in", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
 FILL = dict(mount=.55, upper=.6, forearm=.65, foot=1.0 if P.get('slots') else .5, spacer=1.0, vest_shell=1.0, vest_pad=1.0)   # guess of real/solid weight; replace by slicer value
 DENS = dict(foot=1.21e-3, vest_pad=.06e-3)
+if P.get("material"):                                                         # strength is computed for solid parts, so they are weighed solid too
+    MT = json.loads((ROOT/"materials.json").read_text())
+    for n, k in P["material"].items(): DENS[n] = MT[k]["rho"]*1e-3; FILL[n] = 1.0
 if __name__ == "__main__":
     parts = dict(mount=mount(), upper=upper(), forearm=forearm(), foot=foot(), spacer=spacer())
     if P.get('vest'): parts.update(vest_shell=vest_shell(), vest_pad=vest_pad())
     for d in ("stl", "step"): 
-        (ROOT/"out"/d).mkdir(parents=True, exist_ok=True); [q.unlink() for q in (ROOT/"out"/d).iterdir()]
+        (OUTD/d).mkdir(parents=True, exist_ok=True); [q.unlink() for q in (OUTD/d).iterdir()]
     rep = {"params": P, "parts": {}}; bad = []
     for n, w in parts.items():
         so = w.solids().vals(); v = sum(x.Volume() for x in so); bb = w.combine().val().BoundingBox()
         g = v*DENS.get(n, 1.27e-3)
         rep["parts"][n] = dict(solids=len(so), valid=all(x.isValid() for x in so), size=[round(bb.xlen), round(bb.ylen), round(bb.zlen)], solid_g=round(g), est_print_g=round(g*FILL[n]))
         if len(so) != 1 or not rep["parts"][n]["valid"]: bad.append(n)
-        cq.exporters.export(w, str(ROOT/f"out/stl/{n}.stl"), tolerance=.05, angularTolerance=.15); cq.exporters.export(w, str(ROOT/f"out/step/{n}.step"))
+        cq.exporters.export(w, str(OUTD/f"stl/{n}.stl"), tolerance=.05, angularTolerance=.15); cq.exporters.export(w, str(OUTD/f"step/{n}.step"))
     hw = hardware()
-    for n, w in hw.items(): cq.exporters.export(w, str(ROOT/f"out/stl/hw_{n}.stl"), tolerance=.05)
+    for n, w in hw.items(): cq.exporters.export(w, str(OUTD/f"stl/hw_{n}.stl"), tolerance=.05)
     vol = lambda a, b: round(sum(x.Volume() for x in a.intersect(b).solids().vals()), 1)
     rep["skin_overlap"] = vol(parts["mount"], torso(-.3)); low = parts["forearm"].union(parts["foot"]); rep["elbow"] = {}; rep["shoulder"] = {}; rep["combined"] = {}
     LK = hw["link_out"].union(hw["link_in"]) if OUT else hw["link_pin"]
@@ -183,6 +187,10 @@ if __name__ == "__main__":
     if past <= 0: bad.append("shoulder stop missing")
     if rep["positive_control_overextend_8deg"] <= 0: bad.append("extension stop missing / collision test blind")
     rep["total_solid_g"] = sum(x["solid_g"] for x in rep["parts"].values()); rep["total_est_print_g"] = sum(x["est_print_g"] for x in rep["parts"].values())
-    (ROOT/"out/geometry_report.json").write_text(json.dumps(rep, indent=1))
+    (OUTD/"geometry_report.json").write_text(json.dumps(rep, indent=1))
+    if "TRIAL" not in os.environ:                                             # the current version also goes to out/stl, out/step for printing and pictures
+        import shutil
+        for d in ("stl", "step"): shutil.rmtree(ROOT/"out"/d, ignore_errors=True); shutil.copytree(OUTD/d, ROOT/"out"/d)
+        shutil.copy(OUTD/"geometry_report.json", ROOT/"out/geometry_report.json")
     for k, v in rep["parts"].items(): print(k, v)
     print({k: rep[k] for k in rep if k not in ("parts", "params")}); print("FAIL" if bad else "OK", bad); sys.exit(bool(bad))
