@@ -57,10 +57,10 @@ def prosthesis_xml(D, q, stl, show=False):
     eb = free(d(A, tip), b['F0']*q['band'], b['k']*q['band']); es = free(d(L, F), s['F0']*q['sw'], s['k']*q['sw'])
     lo, hi = D['stop']; y = D['cant']; fx = D.get('foot_x', 0); w = D.get('foot_w', 28)/2-3; K = D.get('foot3d', dict(kz=D['foot_k']*1000, kx=D['foot_k']*700., ky=D['foot_k']*2500.)); fk = q['foot']
     V = vest_stiffness(D); kv = q['vest']
-    O = m((fx, 30), y)                                                                    # foot frame
+    O = m((fx, 30-D.get('longer', 0)), y)                                                                    # foot frame
     pts = [p for a, c in zip(D['sole'], D['sole'][1:]+D['sole'][:1]) for p in (a, ((a[0]+c[0])/2, (a[1]+c[1])/2)) if p[1] < 40]
-    sole = ''.join(f'<geom name="sole{i}_{j}" type="sphere" size=".004" pos="{v(m((p[0]*(1-.004*1000/45), max(p[1], 0)+4-(0 if p[1] < 20 else 3)), y+j*w)-O+np.array([0, 0, q["short"]/1000]))}" mass="0" contype="4" conaffinity="2" friction="{q["mu"]*D.get("grip", 1.)} .003 .0001" solref="0.006 1" condim="3" rgba=".2 .2 .25 1"/>' for i, p in enumerate(pts) for j in (-1, 1))
-    ms = lambda n: f'<geom type="mesh" mesh="{n}" contype="0" conaffinity="0" group="2" mass="0" rgba="{dict(foot=".15 .15 .2 1").get(n, "1 .55 .1 1")}"/>'
+    sole = ''.join(f'<geom name="sole{i}_{j}" type="sphere" size=".004" pos="{v(m((p[0]*(1-.004*1000/45), max(p[1], 0)+4-(0 if p[1] < 20 else 3)-D.get('longer', 0)), y+j*w)-O+np.array([0, 0, q["short"]/1000]))}" mass="0" contype="4" conaffinity="2" friction="{q["mu"]*D.get("grip", 1.)} .003 .0001" solref="0.006 1" condim="3" rgba=".2 .2 .25 1"/>' for i, p in enumerate(pts) for j in (-1, 1))
+    ms = lambda n: f'<geom type="mesh" mesh="{n}" contype="0" conaffinity="0" group="2" mass="0" rgba="{dict(foot=".15 .15 .2 1", vest_shell=".25 .45 .55 1").get(n, "1 .55 .1 1")}"/>'
     mesh = lambda n, o: '' if not show else ms(n).replace('type=', f'pos="{v(-o)}" type=', 1)
     sc = q['m']; sj = 'solreflimit="0.004 1"'; off = np.array([0, .094, 0])               # stl frame has y=0 at the mechanism plane
     MO = C0*[1, 1, 1]                                                                      # vest springs act about the chest centre
@@ -68,18 +68,19 @@ def prosthesis_xml(D, q, stl, show=False):
     mv = .45; cr = lambda k, mm: 2*.35*math.sqrt(k*kv*mm)
     vest = ''.join(ax(n, a, k, cr(k, mv), .025) for n, a, k in zip('xyz', ('1 0 0', '0 1 0', '0 0 1'), V['k']))+''.join(ax(n, a, k, cr(k, .004), 25) for n, a, k in zip('rpw', ('1 0 0', '0 1 0', '0 0 1'), V['kr']))
     parts = f'<geom type="box" size=".05 .03 .02" pos="{v(np.array([-.05, .05, .24])+np.array([0,-.094,0])-MO)}" mass="{(.235 if "vest_mass" not in D else D["vest_mass"])*sc}" contype="0" conaffinity="0" group="3"/>'
-    asset = ''.join(f'<mesh name="{n}" file="{stl}/{n}.stl" scale=".001 .001 .001"/>' for n in ('mount', 'upper', 'forearm', 'foot')) if show else ''
+    asset = ''.join(f'<mesh name="{n}" file="{stl}/{n}.stl" scale=".001 .001 .001"/>' for n in ('mount', 'upper', 'forearm', 'foot', 'vest_shell')) if show else ''
     fz = f'<joint name="fz" type="slide" axis="0 0 1" stiffness="{K["kz"]*fk}" damping="{2*.2*math.sqrt(K["kz"]*fk*.35):.3g}" limited="true" range="-.001 {D.get("foot_travel", 13)/1000}" solreflimit="0.004 1"/>'
     fx_ = f'<joint name="fx" type="slide" axis="1 0 0" stiffness="{K["kx"]*fk}" damping="{2*.2*math.sqrt(K["kx"]*fk*.35):.3g}" limited="true" range="-.015 .015" solreflimit="0.004 1"/>'
     bump = lambda a, c, r, o: f'<geom type="capsule" size="{r}" fromto="{v(a-o)} {v(c-o)}" mass="0" contype="4" conaffinity="3" group="3" friction=".3" solref="0.005 1"/>'
-    body = f'''<body name="mount" pos="{v(MO-C0)}">{vest}{parts}{mesh('mount', MO+off)}<site name="sF" pos="{v(F-MO)}"/>
+    body = f'''<body name="mount" pos="{v(MO-C0)}">{vest}{parts}{mesh('mount', MO+off)}{mesh('vest_shell', MO+off)}<site name="sF" pos="{v(F-MO)}"/>
      <body name="upper" pos="{v(S-MO)}"><joint name="sh" axis="0 1 0" limited="true" range="{lo} {hi}" damping=".02" armature="1e-5" {sj}/>{_inertial(D, stl, 'upper', (S+off), sc)}{mesh('upper', S+off)}
       <site name="sA" pos="{v(A-S)}"/><site name="sL" pos="{v(L-S)}"/>
       <body name="fore" pos="{v(E-S)}"><joint name="el" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{_inertial(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
        <site name="sB" pos="{v(tip-E)}"/>{bump(m((fx*.5+D['E'][0]*.5, 130), y*.5), m((fx, 66), y), .011, E)}
-       <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off), sc)}{mesh('foot', O+off)}{sole}</body></body></body></body>'''
+       <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off+[0, 0, D.get('longer', 0)/1000]), sc)}{mesh('foot', O+off+[0, 0, D.get('longer', 0)/1000])}{sole}</body></body></body></body>'''
+    B = D.get('buffer'); buf = f'<fixed name="buffer" stiffness="{B["k"]}" springlength="{math.radians(lo+B["deg"]):.4f} 9" damping="{B.get("c", .02)}"><joint joint="sh" coef="1"/></fixed>' if B else ''      # rubber block that catches the swinging leg before the hard stop, N m/rad
     tend = f'''<tendon><spatial name="band" stiffness="{b['k']*1000*q['band']}" springlength="0 {eb:.5f}" damping="1" width=".002"><site site="sA"/><site site="sB"/></spatial>
-     <spatial name="swing" stiffness="{s['k']*1000*q['sw']}" springlength="0 {es:.5f}" damping="1" width=".002"><site site="sL"/><site site="sF"/></spatial></tendon>'''
+     <spatial name="swing" stiffness="{s['k']*1000*q['sw']}" springlength="0 {es:.5f}" damping="1" width=".002"><site site="sL"/><site site="sF"/></spatial>{buf}</tendon>'''
     return asset, body, tend
 
 Q0 = dict(mu=.7, vest=1., dE=0., band=1., sw=1., m=1., foot=1., short=0., slope=0., bump=0., mass=1.)
@@ -89,7 +90,7 @@ def build(D=None, q=None, legs=('FL', 'HL', 'HR'), stl=None, dt=.001, show=False
     bump = f'<geom type="box" size=".012 1 {q["bump"]/2000}" pos="1.6 0 {q["bump"]/2000}" contype="2" conaffinity="5" friction="{q["mu"]}"/>' if q['bump'] else ''
     x = f'''<mujoco><compiler angle="degree"/><option timestep="{dt}" integrator="implicitfast" cone="elliptic" impratio="5" gravity="{-G*math.sin(sl):.5f} 0 {-G*math.cos(sl):.5f}"/>
     <visual><global offwidth="1280" offheight="720"/><headlight ambient=".45 .45 .45"/></visual>
-    <asset>{asset}<texture name="t" type="2d" builtin="checker" rgb1=".82 .84 .86" rgb2=".72 .74 .77" width="200" height="200"/><material name="fl" texture="t" texrepeat="60 60"/></asset>
+    <asset>{asset}<texture type="skybox" builtin="gradient" rgb1=".93 .95 .97" rgb2=".80 .85 .90" width="64" height="64"/><texture name="t" type="2d" builtin="checker" rgb1=".82 .84 .86" rgb2=".72 .74 .77" width="200" height="200"/><material name="fl" texture="t" texrepeat="60 60"/></asset>
     <worldbody><light pos="0 0 3" dir="0 .2 -1"/><geom name="floor" type="plane" size="30 30 .1" contype="2" conaffinity="5" friction="{q['mu']}" material="fl"/>{bump}
     <body name="trunk" pos="{C0[0]} 0 {C0[2]}"><freejoint/>
      <geom name="chest" type="ellipsoid" size=".205 .077 .087" mass="{trunk*.655}" contype="1" conaffinity="6" friction=".5" solref="0.02 1" rgba=".6 .4 .25 .55"/>
@@ -139,13 +140,13 @@ class Brain:
         s.ref = dict(v=0., yawrate=0., z=float(c[2]), roll=0., pitch=0., y=0., yaw=0.); s.home = {n: d.site_xpos[s.site[n]].copy()-c for n in legs}; s.t0 = 0.
         for n in legs: s.home[n] = np.array(HIP[n])-c0 if (c0 := C0+d.xmat[s.tr].reshape(3, 3)@s.com_off) is not None else 0
         for n, p in (home or {}).items(): s.home[n] = s.home[n]+np.array([p[0], p[1], 0])
-        s.cmd = dict(s.ref); s.failed = 0; s.every = .02; s.wr = .15
+        s.cmd = dict(s.ref); s.failed = 0; s.every = .02; s.sw = {}; s.lean = 0.; s.z_up = float(c[2]); s.wr = .15
     def com(s): return s.w@s.d.xipos[s.own]
     def comv(s):
         c = s.d.cvel[s.own]; r = s.d.xipos[s.own]-s.d.subtree_com[s.m.body_rootid[s.own]]; w = c[:, :3]; a, b, e = w.T; x, y, z = r.T
         return s.w@(c[:, 3:]+np.stack([b*z-e*y, e*x-a*z, a*y-b*x], 1))
     def phase(s, n, t): return ((t-s.t0)/s.P+s.ph[n]) % 1.
-    def planned(s, n, t): return s.stand or s.phase(n, t) < s.duty[n[0]]
+    def planned(s, n, t): return not (0 <= t-s.sw.get(n, -9) < .2) if s.stand else s.phase(n, t) < s.duty[n[0]]
     def push(s):
         """force and moment (about the dog's centre) that the vest passes to the dog now, world axes"""
         d, m = s.d, s.m; w = s.vk*d.qpos[s.vq]+m.dof_damping[s.vd]*d.qvel[s.vd]
@@ -156,8 +157,10 @@ class Brain:
         A = np.eye(12); A[:3, 6:9] = h*Rz.T; A[3:6, 9:12] = h*np.eye(3); x0 = np.r_[e, c, w, v]; L = len(s.legs); nu = 3*L
         foot = {n: d.site_xpos[s.site[n]].copy() for n in s.legs}; vd = np.array([r['v']*cy, r['v']*sy, 0])
         ref = np.zeros((N, 12)); B = np.zeros((N, 12, nu)); dd = np.zeros((N, 12)); on = np.zeros((N, L), bool)
+        mid = np.mean([foot[n]-Rz@s.home[n] for n in s.legs], 0)+Rz@[0, r['y']+s.lean, 0]      # where the body belongs above the paws
         for k in range(N):
             tk = t+(k+.5)*h; yaw = r['yaw']+r['yawrate']*k*h; ref[k] = np.r_[r['roll'], r['pitch'], yaw, c[0]+vd[0]*(k+1)*h, (r['y'] if abs(r['yawrate']) < 1e-6 else c[1]+vd[1]*(k+1)*h), r['z'], 0, 0, r['yawrate'], vd]
+            if s.stand: ref[k, 3:5] = mid[:2]
             ck = c+vd*(k+.5)*h
             for i, n in enumerate(s.legs):
                 on[k, i] = s.planned(n, tk); fut = s.phase(n, tk) < s.phase(n, t)-1e-9 or tk-t > s.P or not s.planned(n, t)
@@ -175,12 +178,17 @@ class Brain:
         for i, n in enumerate(s.legs): s.f[n] = z[3*i:3*i+3]
     def step(s, t, every=1):
         m, d = s.m, s.d; DT = m.opt.timestep*every
-        if s.pr and s.stand and s.learn: s.mem += min(1, DT/.15)*(s.push()-s.mem)      # standing: a steady push is felt at once
+        if s.pr and s.stand and s.learn: w = s.push(); s.mem += min(1, DT/.15)*(w*min(1, .28*s.BW/max(abs(w[2]), 1e-6))-s.mem)      # standing: a steady push is felt at once; it counts on the prosthesis for no more than a real front leg carries
         elif s.pr and s.learn:                                           # habit: average push of the prosthesis over the stride
-            cyc = int((t-s.t0)/s.P); b = int(((t-s.t0)/s.P % 1)*s.nb); s.acc[b] += s.push(); s.cnt[b] += 1
+            cyc = int((t-s.t0)/s.P); b = int(((t-s.t0)/s.P % 1)*s.nb); w = s.push(); s.acc[b] += w*min(1, .65*s.BW/max(abs(w[2]), 1e-6)); s.cnt[b] += 1
             if cyc != s.cyc: g = s.cnt > 0; s.mem[g] += s.learn*(s.acc[g]/s.cnt[g][:, None]-s.mem[g]); s.acc[:] = 0; s.cnt[:] = 0; s.cyc = cyc
         for k in ('v', 'yawrate', 'z', 'roll', 'pitch'): lim = dict(v=1.2, yawrate=2., z=.25, roll=.5, pitch=.5)[k]*.02; s.cmd[k] += np.clip(s.ref[k]-s.cmd[k], -lim*DT/.02, lim*DT/.02)
         s.cmd['yaw'] += s.cmd['yawrate']*DT; s.cmd['y'] = s.ref['y']
+        if s.stand and s.com()[2] > .8*s.z_up and all(t-x > .4 for x in s.sw.values()):             # standing or lying: a paw left far from its place is moved back under the body, one at a time
+            c = s.com(); e = rpy(d.xmat[s.tr].reshape(3, 3))[2]; Rz = np.array([[math.cos(e), -math.sin(e)], [math.sin(e), math.cos(e)]]); far = {n: float(np.linalg.norm(d.site_xpos[s.site[n]][:2]-c[:2]-Rz@s.home[n][:2])) for n in s.legs}; n = max(far, key=far.get)
+            if far[n] > .09: s.sw[n] = t; s.lift[n] = None; s.next = t
+        if s.stand and s.pr and t > .3:             # standing dog shifts until both hind legs press equally, whatever the prosthesis carries; lying down it comes back to its middle
+            a, b = float(s.f['HL'][2]), float(s.f['HR'][2]); up = s.com()[2] > .92*s.z_up and s.cmd['z'] > .92*s.z_up; s.lean = float(np.clip(s.lean-.1*DT*(a-b)/(a+b+.02*s.BW), -.05, .05)) if up else s.lean*(1-DT/.4)
         if t >= s.next: s.plan(t); s.next = t+s.every
         touch = {n: False for n in s.legs}
         for i in range(d.ncon):
@@ -195,9 +203,9 @@ class Brain:
                 elif s.stand: q = c+Rz@(s.home[n]*[1, 1, 0]); q[2] = max(.010, c[2]-s.ref['z']-.02); tau += Jl.T@(500*(q-p)+18*(v-pv))      # paw in the air: hold it ready under the body
                 else: tau += Jl.T@np.array([8*(v[0]-pv[0]), 8*(v[1]-pv[1]), -.12*s.BW-10*pv[2]])
             else:
-                D = s.duty[n[0]]; u = (s.phase(n, t)-D)/(1-D); T = (1-D)*s.P
+                D = s.duty[n[0]]; u, T = ((t-s.sw[n])/.2, .2) if s.stand else ((s.phase(n, t)-D)/(1-D), (1-D)*s.P)
                 if s.lift[n] is None: s.lift[n] = p.copy()
-                a = s.lift[n]; tl = (1-u)*T; hip = c+v*tl*[1, 1, 0]+Rz@(s.home[n]*[1, 1, 0]); b = hip+vd*D*s.P/2+.14*(v-vd)*[1, 1, 0]; b[2] = .010+s.ground(b[0])
+                a = s.lift[n]; tl = (1-u)*T; hip = c+v*tl*[1, 1, 0]+Rz@(s.home[n]*[1, 1, 0]); b = hip+(vd*D*s.P/2 if not s.stand else 0)+.14*(v-vd)*[1, 1, 0]; b[2] = .010+s.ground(b[0])
                 q = min(u/.92, 1); f = q*q*q*(10-15*q+6*q*q); df = 30*q*q*(1-q)**2/(.92*T); hgt = s.cmd.get('lift', .035); pd = a+(b-a)*f; pd[2] += hgt*16*q*q*(1-q)**2; vv = (b-a)*df; vv[2] += hgt*32*q*(1-q)*(1-2*q)/(.92*T)
                 g = 1-.75*max(0, (u-.75)/.25); tau += Jl.T@(g*np.array([700, 700, 900])*(pd-p)+np.array([22, 22, 24])*(vv-pv))     # paw goes soft before it lands
             hip, kn = d.qpos[m.jnt_qposadr[m.dof_jntid[dof[1]]]], d.qpos[m.jnt_qposadr[m.dof_jntid[dof[2]]]]

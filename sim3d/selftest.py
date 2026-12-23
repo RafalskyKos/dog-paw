@@ -31,7 +31,7 @@ if __name__ == '__main__':
     say('standing on 3 legs for 6 s', s3['fell'] is None and s3['sway'] < .2, f"fell: {s3['fell']}, sway {s3['sway']:.3f} deg, front leg {s3['front']:.0%}")
     say('balance solver against OSQP', qp['median_N'] < 3 and qp['p95_N'] < 10, f"paw force differs by {qp['median_N']:.1f} N usually, {qp['p95_N']:.1f} N at worst 5%")
     say('sound dog walks', all(w['fell'] is None and .4 < w['peak'] < 1.1 and abs(w['total']-1) < .04 for w in W), 'front paw peak '+', '.join(f"{w['peak']:.2f}" for w in W)+' of body weight; walk to trot in real dogs .55-1.07')
-    c = R/'bench/results_v2/none.json'
+    c = max(R.glob('bench/results_v*/none.json'), key=lambda p: (p.parent.name.count('_'), p.parent.name)[1])
     if c.exists(): pk = json.loads(c.read_text())['base']['front_peak']; say('three-legged dog, front paw peak', 1.1 < pk < 2., f'{pk:.2f} of body weight; measured in French bulldogs with one front leg 1.83 +- .11')
     x = [t for t in T if t['fell'] is None]; say('smaller time step gives the same answer', len(x) == 3 and np.ptp([t['leg'] for t in x]) < .06 and np.ptp([t['front'] for t in x]) < .06, ' | '.join(f"{t['dt']*1000:g} ms: front {t['front'] or 0:.2f} prosthesis {t['leg'] or 0:.2f}" for t in T))
     print(f'{time.time()-t0:.0f}s, problems: {bad}'); sys.exit(bad > 0)

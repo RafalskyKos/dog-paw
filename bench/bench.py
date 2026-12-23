@@ -1,4 +1,6 @@
-"""BENCHMARK v2. Fixed on 2026-12-23. The same tests and the same scoring for every design, three dogs that learned to walk on their own.
+"""BENCHMARK v3. Fixed on 2026-12-23.
+v3 against v2: (1) the simulated dog now steps to stay balanced when standing and keeps its body over its paws; (2) new group "natural": the prosthesis must not carry more than a real front leg does. v2 did not notice that a leg took 1.15 body weights at every step while the sound leg hung idle; the learning dog now also avoids that.
+v2: The same tests and the same scoring for every design, three dogs that learned to walk on their own.
 v1 judged one dog: its score moved by 4 points either way depending on the walk that dog happened to learn. Scenes, limits and weights are those of v1.
 Never edit scenes, limits or weights to make a design look better: a change means a new version (bench v3) and all designs run again.
 usage: bench.py none|v0.X ... [-w workers] [-seed N]"""
@@ -8,7 +10,7 @@ from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 2
+VERSION = 3
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f
@@ -71,6 +73,7 @@ def score(M, D, base, strength=None, mass=None):
     s['relief'] = .5*clip(raw['front_peak'], b['front_peak'], .55)+.35*clip(raw['front_mean'], b['front_mean'], .30)+.15*clip(raw['hind_peak'], b['hind_peak']*1.3, .45)
     raw.update(roll=mean(lambda m: m['roll'], W, 30), pitch=mean(lambda m: m['pitch'], W, 30), bob=mean(lambda m: m['bob'], W, 100), drift=mean(lambda m: m['drift'], K('walk', 'fast'), 300)); s['smooth'] = .3*clip(raw['roll'], 14, 2)+.25*clip(raw['pitch'], 14, 2)+.25*clip(raw['bob'], 70, 10)+.2*clip(raw['drift'], 200, 20)
     A = [m for m in M if m['kind'] not in ('hop',)]; falls = [m['name'] for m in A if not ok(m)]; raw['falls'] = len(falls); raw['falls_list'] = falls; H = K('turn', 'bump', 'slip', 'shove', 'first'); s['stable'] = 100*float(np.mean([ok(m) for m in H]))*(.7+.3*clip(mean(lambda m: m['roll'], H, 40), 30, 5)/100)
+    if D or any(m['pros']['peak'] > .02 for m in W if ok(m)): raw['pros_peak'] = mean(lambda m: m['pros']['peak'], W, 1.4); raw['pros_mean'] = mean(lambda m: m['pros']['mean'], W, .5); s['natural'] = .7*clip(raw['pros_peak'], 1.2, .6)+.3*clip(raw['pros_mean'], .45, .30)      # a real front leg walks with a peak of about .6 and a mean of .30
     s['first_steps'] = float(np.mean([clip(ad.effort(m), 6., 2.2) if ok(m) else 0. for m in K('first')]))
     raw['stand_share'] = mean(lambda m: m['pros']['mean'], K('stand'), 0.); s['stand'] = clip(raw['stand_share'], 0, .28)
     if D:
@@ -83,7 +86,7 @@ def score(M, D, base, strength=None, mass=None):
         raw['fold_walk'] = mean(lambda m: m['fold_walk'], K('walk', 'fast'), 60.); s['firm_leg'] = clip(raw['fold_walk'], 45, 5)
         if strength: raw['strength'] = strength; s['strong'] = .5*clip(min(v['once'] for v in strength.values()), 1, 3)+.5*clip(min(v['million'] for v in strength.values()), .5, 1.5)
         if mass: raw['mass_g'] = mass; s['light'] = clip(mass, 700, 250)
-    W_ = dict(relief=22, smooth=12, stable=16, first_steps=6, stand=6, lie_down=12, skin=14, firm_leg=4, strong=6, light=2); s = {k: round(v, 1) for k, v in s.items()}; return dict(total=round(sum(W_[k]*s.get(k, 0) for k in W_)/100, 1), groups=s, raw={k: (round(v, 3) if isinstance(v, float) else v) for k, v in raw.items()})
+    W_ = dict(relief=20, natural=8, smooth=12, stable=16, first_steps=6, stand=6, lie_down=10, skin=10, firm_leg=4, strong=6, light=2); s = {k: round(v, 1) for k, v in s.items()}; return dict(total=round(sum(W_[k]*s.get(k, 0) for k in W_)/100, 1), groups=s, raw={k: (round(v, 3) if isinstance(v, float) else v) for k, v in raw.items()})
 def base_raw(M):
     W = [m for m in M if m['kind'] in ('walk', 'fast', 'slope') and 'FL' in m]; return dict(front_peak=float(np.mean([m['FL']['peak'] for m in W])), front_mean=float(np.mean([m['FL']['mean'] for m in W])), hind_peak=float(np.mean([max(m['HL']['peak'], m['HR']['peak']) for m in W])))
 def worst_loads(M, bw):

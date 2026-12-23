@@ -134,8 +134,8 @@ def foot():
     for x0, x1, z0, z1 in P.get("slots", []):                                 # zig-zag spring
         q = (z1-z0)/2; f = f.cut(hull([((x0+q, (z0+z1)/2), q), ((x1-q, (z0+z1)/2), q)], 0, 90))
     for x, z, q in P.get("holes", []): f = f.cut(cyl((x, z), q, 0, 90))
-    return f.translate((X, 0, 0))
-def spacer(): return box(X-10.8, X+10.8, C-7.8, C+7.8, 42, 42+P["spacer"])
+    return f.translate((X, 0, -P.get('longer', 0)))
+def spacer(): return box(X-10.8, X+10.8, C-7.8, C+7.8, 42-P.get('longer', 0), 42+P["spacer"])      # longer: leg length is set by this block, mm
 
 def hardware():
     h = dict(shoulder_axle=cyl(S, 4, -19, 18), stop_pin=cyl((0, S[1]-16), 4, -17, 17), elbow_axle=cyl(E, 4, -20, 20),

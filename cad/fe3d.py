@@ -61,6 +61,6 @@ if __name__ == '__main__':
     # control: a plain cantilever must give the textbook stress
     import cadquery as cq, time; cq.exporters.export(cq.Workplane().box(10, 20, 100).translate((0, 0, 50)), '/tmp/beam.step')
     for part, (F, Mo) in dict(forearm=((-30, 25, 130), (0, 0, 0)), upper=((-30, 25, 130), (-4000, 0, 0)), mount=((-30, 25, 130), (-6000, -4000, 0))).items():
-        if part == 'forearm': r = np.array([D['foot_x']-D['E'][0], D['cant'], -D['E'][1]]); Mo = np.cross(r, F)
+        if part == 'forearm': r = np.array([D['foot_x']-D['E'][0], D['cant'], -D['E'][1]-D.get('longer', 0)]); Mo = np.cross(r, F)
         for h in (4.5, 3.):
             t = time.time(); o, m = solve(part, D, [(F, Mo)], M['PETG-HF'], h); print(part, h, m.nelements, f'{time.time()-t:.0f}s', {k: (round(v, 6) if isinstance(v, float) else v) for k, v in o[0].items()}, 'PETG', round(safety(o[0], M['PETG-HF']), 2), 'PAHT', round(safety(o[0], M['PAHT-CF']), 2))

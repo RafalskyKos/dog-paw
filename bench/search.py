@@ -3,17 +3,18 @@ The winner is only a proposal: it becomes a version after CAD, strength and the 
 usage: search.py v0.X out.json -min 20 [-seed 0] [-from out.json]"""
 import sys, time, json
 from explore import *
-P = {'band.F0': (35, 120), 'band.k': (2.5, 12), 'lever': (17, 26), 'swing.F0': (20, 80), 'swing.k': (3, 10), 'stop.0': (-35, -8), 'cant': (20, 50), 'foot_x': (-4, 28), 'foot_k': (6, 22), 'foot_w': (24, 40)}
+P = {'E.0': (-32, -17), 'band.F0': (12, 110), 'band.k': (2.5, 12), 'lever': (17, 26), 'swing.F0': (20, 80), 'swing.k': (3, 10), 'stop.0': (-35, -8), 'cant': (20, 68), 'foot_x': (-4, 44), 'foot_k': (6, 22), 'foot_w': (24, 42), 'longer': (-6, 8)}
 lo, hi = np.array(list(P.values()), float).T
 def make(D, u):
-    D = copy.deepcopy(D); x = lo+np.clip(u, 0, 1)*(hi-lo)
+    D = copy.deepcopy(D); x0 = D.get('foot_x', 0); x = lo+np.clip(u, 0, 1)*(hi-lo)
     for (k, _), v in zip(P.items(), x):
         a, *b = k.split('.'); v = round(float(v), 2)
         if not b: D[a] = v
         elif b[0].isdigit(): D[a][int(b[0])] = v
         else: D[a][b[0]] = v
+    D['sole'] = [[p[0]+D.get('foot_x', 0)-x0, p[1]] for p in D['sole']]      # the sole travels with the foot
     return D
-def vec(D): return (np.array([D[a] if not b else D[a][int(b[0]) if b[0].isdigit() else b[0]] for a, *b in (k.split('.') for k in P)], float)-lo)/(hi-lo)
+def vec(D): return (np.array([D.get(a, 0) if not b else D[a][int(b[0]) if b[0].isdigit() else b[0]] for a, *b in (k.split('.') for k in P)], float)-lo)/(hi-lo)
 def buildable(D):
     """rubber stretches at most 2.7 times and never hangs slack"""
     A, E, L, F = (np.array(D[k]) for k in ('anchor', 'E', 'link_pin', 'front')); a = np.linalg.norm(A-E+[D['lever'], 0]); b = D['band']; f = a-b['F0']/b['k']; far = np.linalg.norm(A-E)+D['lever']; s = D['swing']; l = np.linalg.norm(L-F); fs = l-s['F0']/s['k']; farS = np.linalg.norm(L)*0+np.hypot(*(L-D['S']))+np.hypot(*(F-np.array(D['S'])))
@@ -22,7 +23,7 @@ def ev(a): n, D, s, *_ = a; r = quick(a); return n, s, r[2], r[3], r[4]
 if __name__ == '__main__':
     a = sys.argv; D = design(a[1]); out = Path(a[2]); mins = float(a[a.index('-min')+1]); sd = int(a[a.index('-seed')+1]) if '-seed' in a else 0; g = np.random.default_rng(sd); base = json.loads((R/f'bench/results_v{VERSION}/none.json').read_text()); vest_stiffness(D); t0 = time.time()
     from concurrent.futures import wait, FIRST_COMPLETED
-    pop = [dict(u=q['u'], s=q['s'], r=q['r']) for q in sorted(json.loads(Path(a[a.index('-from')+1]).read_text()), key=lambda q: -q['est'])[:12]] if '-from' in a else [dict(u=vec(D).tolist(), s=[], r=[])]
+    pop = [dict(u=vec(D).tolist(), s=[], r=[])]+[dict(u=q['u'], s=[], r=[]) for q in [dict(q, u=q['u']+[.43]*(len(P)-len(q['u']))) for q in sorted(json.loads(Path(a[a.index('-from')+1]).read_text()), key=lambda q: -q['est'])[:10]]] if '-from' in a else [dict(u=vec(D).tolist(), s=[], r=[])]
     est = lambda p: (sum(p['s'])+2*60)/(len(p['s'])+2)                       # few tests: pulled toward an ordinary score
     def fresh():
         for _ in range(999):
@@ -32,7 +33,7 @@ if __name__ == '__main__':
                 top = sorted(ok, key=lambda p: -est(p))[:6]; p, q = (np.array(top[i]['u']) for i in g.choice(6, 2, False)); w = g.random(len(P)); u = np.clip(p+(q-p)*w*(g.random() < .5)+g.normal(0, .10, len(P)), 0, 1)
             if buildable(make(D, u)): return dict(u=u.tolist(), s=[], r=[])
     lib = list(LIB[-6:])
-    if '-from' in a: lib += [q['r'][0][1]['gait'] for q in sorted(json.loads(Path(a[a.index('-from')+1]).read_text()), key=lambda q: -q['est'])[:6]]
+    if 0: lib += [q['r'][0][1]['gait'] for q in sorted(json.loads(Path(a[a.index('-from')+1]).read_text()), key=lambda q: -q['est'])[:6]]
     with ProcessPoolExecutor(8) as ex:
         run = {}
         def launch():
