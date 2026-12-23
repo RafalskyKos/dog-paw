@@ -3,7 +3,7 @@ import bpy, math
 from pathlib import Path
 from mathutils import Vector
 R=Path(__file__).resolve().parent.parent; K=0.01
-S=Vector((0,0,268))*K; E=Vector((8,0,200))*K
+S=Vector((0,0,320))*K; E=Vector((-13,0,195))*K
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def mat(n,c,rough=.5,metal=0):
     m=bpy.data.materials.new(n); m.use_nodes=True; b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED')
@@ -18,22 +18,20 @@ def put(o,par):
     if par: o.matrix_parent_inverse=par.matrix_world.inverted()
 def stl(f,m,par):
     bpy.ops.wm.stl_import(filepath=str(R/f'out/stl/{f}.stl'),global_scale=K); o=bpy.context.object; o.name=f; o.data.materials.append(M[m]); put(o,par); return o
-stl('mount','lime',root); stl('upper','dark',sh); stl('forearm','blue',el); stl('foot','tpu',el)
-for n,p in dict(shoulder_axle=root,stop_pin=root,lock_pin=root,elbow_axle=sh,anchor_pin=sh,lever_pin=el,foot_bolt=el).items(): stl('hw_'+n,'steel',p)
-for y in (-21,21):   # elastics: cylinder that tracks between the two pins
-    a=empty(f'a{y}',Vector((4,y,236))*K,sh); b=empty(f'b{y}',Vector((-14,y,200))*K,el)
-    bpy.ops.mesh.primitive_cylinder_add(radius=.03,depth=1); o=bpy.context.object; o.name=f'elastic{y}'; o.data.materials.append(M['band'])
-    for v in o.data.vertices: v.co.z+=.5
-    o.scale=(1,1,.4025)
+stl('mount','lime',root); stl('upper','dark',sh); stl('forearm','blue',el); stl('foot','tpu',el); stl('spacer','dark',el)
+for n,p in dict(shoulder_axle=root,stop_pin=root,rear_pin=root,elbow_axle=sh,anchor_pin=sh,tail_pin=sh,lever_pin=el,foot_bolt=el).items(): stl('hw_'+n,'steel',p)
+def elastic(n,pa,A,pb,B,r=.03):
+    a=empty(n+'_a',Vector(A)*K,pa); b=empty(n+'_b',Vector(B)*K,pb)
+    bpy.ops.mesh.primitive_cylinder_add(radius=r,depth=1); o=bpy.context.object; o.name=n; o.data.materials.append(M['band'])
+    for v in o.data.vertices: v.co=Vector((v.co.x,v.co.z+.5,-v.co.y))
     c=o.constraints.new('COPY_LOCATION'); c.target=a
     c=o.constraints.new('STRETCH_TO'); c.target=b; c.rest_length=1; c.volume='NO_VOLUME'
-    o.scale=(1,1,1)
-    # Stretch To maps local Y; rotate mesh so its length runs along Y
-    for v in o.data.vertices: v.co=Vector((v.co.x,v.co.z,-v.co.y))
+for y in (-20,20): elastic(f'elbow_band{y}',sh,(-7,y,255),el,(-35,y,195))
+for y in (-5.5,5.5): elastic(f'swing_band{y}',root,(-48,y,352),sh,(0,y,356),.022)
 dog=[]
 def ell(c,r,ry=0,m='fur'):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24,location=Vector(c)*K); o=bpy.context.object; o.scale=Vector(r)*K; o.rotation_euler.y=ry; o.data.materials.append(M[m]); bpy.ops.object.shade_smooth(); return o
-Y=100
+Y=86
 dog+= [ell((-130,Y,275),(210,72,82)),ell((-290,Y,275),(80,68,80)),ell((75,Y,340),(95,45,50),-.8),ell((135,Y,405),(62,48,48)),ell((195,Y,390),(48,26,25)),ell((240,Y,396),(9,10,8)),
  ell((115,Y-50,385),(28,9,52)),ell((115,Y+50,385),(28,9,52)),ell((-385,Y,345),(75,9,10),.7)]
 for y in (Y-48,Y+48): dog+=[ell((-305,y,200),(50,28,75)),ell((-325,y,100),(18,17,75),.25),ell((-310,y,15),(34,19,15))]
@@ -56,8 +54,7 @@ sc.render.engine='BLENDER_EEVEE'; sc.eevee.taa_render_samples=32; sc.render.reso
 def pose(e,s=0): el.rotation_euler.y=math.radians(-e); sh.rotation_euler.y=math.radians(s)
 def shot(n): sc.render.filepath=str(R/f'out/render/{n}.png'); bpy.ops.render.render(write_still=True)
 pose(0); look((6,-13,4.5),(-.7,.5,2.1),50); shot('1_standing')
-look((3.2,-7.5,2.9),(0,0,1.7),58); shot('2_leg_straight')
-pose(90); shot('3_leg_folded'); pose(0)
-for f,e in ((1,0),(30,90),(45,90),(75,0)): pose(e); el.keyframe_insert('rotation_euler',frame=f)
-sc.frame_end=75; sc.frame_set(1)
+look((3.6,-8.5,3.2),(0,0,2.0),50); shot('2_leg_straight')
+pose(90); shot('3_leg_folded'); pose(0); look((13,-1.2,2.6),(0,.6,2.0),62); shot('4_front')
+sc.frame_end=1
 bpy.ops.wm.save_as_mainfile(filepath=str(R/'out/sprite_leg.blend'))
