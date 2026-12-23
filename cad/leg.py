@@ -1,15 +1,14 @@
-"""Sprite's right front leg, v0.3. mm, X=forward, Y=left (towards the dog), Z=up, ground z=0.
+"""Sprite's right front leg. mm, X=forward, Y=left (towards the dog), Z=up, ground z=0.
 Low mount under the chest edge, short swinging link, load-limiting elbow, foot canted under the body.
 Dimensions are assumptions for an average beagle until Sprite is measured."""
-import json, math, sys
+import json, math, os, sys
 from pathlib import Path
 import cadquery as cq
 from cadquery import Solid, Vector, Workplane as WP
 
 ROOT = Path(__file__).resolve().parent.parent
-P = dict(S=(0.0, 256.0), E=(-17.5, 201.0), lever=22.0, anchor=(-13.5, 246.0), stop=(-26.0, 58.0),
-         link_pin=(16.0, 228.0), front=(55.0, 248.0), cant=38.0, spacer=6.0, design_N=400.0,
-         body=dict(c=(-130.0, 94.0, 275.0), r=(218.0, 79.0, 89.0), x=(-70.0, 34.0)))     # placeholder chest section, vest included
+VERSION = os.environ.get("DESIGN") or sorted((ROOT/"designs").glob("v*.json"))[-1].stem
+P = json.loads((ROOT/f"designs/{VERSION}.json").read_text())
 S, E, A, L, F = P["S"], P["E"], P["anchor"], P["link_pin"], P["front"]; TIP = (E[0]-P["lever"], E[1]); C = P["cant"]
 
 def cyl(c, r, y0, y1): return WP(obj=Solid.makeCylinder(r, y1-y0, Vector(c[0], y0, c[1]), Vector(0, 1, 0)))
@@ -37,13 +36,13 @@ def torso(grow=0.0):
 def mount():
     """Tongue (carries the leg) + cradle that wraps the lower chest from the side to the breastbone."""
     b = P["body"]; x0, x1 = b["x"]; x, z = S; cy, cz = b["c"][1:]
-    skin = torso(); cradle = torso(4).intersect(box(x0, x1, -40, cy, 150, 304)).cut(skin); thick = torso(9)
+    skin = torso(); cradle = torso(4).intersect(box(x0, x1, -40, cy, 150, z+48)).cut(skin); thick = torso(9)
     ribs = None
     for rx in (-34, 22):
-        r = thick.intersect(box(rx, rx+7, 24, cy-12, 150, 238)).cut(skin); ribs = r if ribs is None else ribs.union(r)
-    tongue = cyl(S, 24, -9.5, 9.5).union(box(-24, 24, -9.5, 9.5, z, 300))
-    tongue = tongue.union(poly([(-34, 278), (24, 278), (24, 300), (-34, 300)], -9.5, 40))      # shoulder that joins the cradle
-    arm = hull([((20, 278), 12), (F, 6)], -9.5, 9.5)
+        r = thick.intersect(box(rx, rx+7, 24, cy-12, 150, z-18)).cut(skin); ribs = r if ribs is None else ribs.union(r)
+    tongue = cyl(S, 24, -9.5, 9.5).union(box(-24, 24, -9.5, 9.5, z, z+44))
+    tongue = tongue.union(poly([(-34, z+22), (24, z+22), (24, z+44), (-34, z+44)], -9.5, 40))      # shoulder that joins the cradle
+    arm = hull([((20, z+22), 12), (F, 6)], -9.5, 9.5)
     arm = arm.cut(box(F[0]-9, F[0]+9, -5.5, 5.5, F[1]-9, F[1]+7))                                 # fork for the swing bands
     m = tongue.union(arm).cut(skin).union(cradle).union(ribs)
     m = m.cut(cyl(S, 4.6, -20, 12))
@@ -52,6 +51,12 @@ def mount():
     for i in range(73):
         t = math.radians(lo+(hi-lo)*i/72); m = m.cut(cyl((-16*math.sin(t), z-16*math.cos(t)), 4.2, -12, 12))
     m = m.cut(cyl(F, 2.1, -20, 20))
+    up, fo = upper(), forearm()                                       # clearance for the leg swung fully back
+    tip = cyl(TIP, 3.2, -22, 22)
+    for d in (hi-14, hi-7, hi, hi+1):
+        m = m.cut(rot(up, S, d))
+        for q in (60, 72, 85): m = m.cut(rot(rot(fo.union(tip), E, -q), S, d))
+    m = WP(obj=max(m.solids().vals(), key=lambda q: q.Volume()))
     for hx in (-60, -48):                                                                       # vest rivets / straps
         for ang in (195, 230, 262):
             q = math.radians(ang); m = m.cut(WP(obj=Solid.makeCylinder(2.1, 110, Vector(hx, cy, cz), Vector(0, math.cos(q), math.sin(q)))))
@@ -59,11 +64,11 @@ def mount():
 
 def upper():
     """Fork: two plates outside the tongue and the forearm head, joined by one web."""
-    u = None
+    u = None; ex, ez = E
     for a, b in ((-16.5, -10), (10, 16.5)):
-        q = hull([(S, 13), (A, 7), (E, 15), (L, 6)], a, b).union(hull([(S, 13), ((0, S[1]-16), 9)], a, b)); u = q if u is None else u.union(q)
-    u = u.union(poly([(-34, 219), (-14, 219), (-6, 225), (-2, 229), (-14, 227.5), (-34, 232)], -10, 10))
-    u = u.union(poly([(-46, 210), (-34, 210), (-30, 220), (-30, 230), (-40, 228)], -9.5, 9.5))     # extension stop, 1.5 mm TPU pad below
+        q = hull([(S, 13), (A, 7), (E, 14), (L, 6)], a, b).union(hull([(S, 13), ((0, S[1]-16), 9)], a, b)); u = q if u is None else u.union(q)
+    u = u.union(poly([(ex+a, ez+b) for a, b in ((-18, 17), (3.5, 17), (11.5, 23), (15.5, 27), (3.5, 26.5), (-18, 31))], -10, 10))
+    u = u.union(poly([(TIP[0]-6, ez+9), (ex-15, ez+9), (ex-12.5, ez+18), (ex-12.5, ez+31), (TIP[0]-1, ez+27)], -9.5, 9.5))     # extension stop, 1.5 mm TPU pad below
     u = u.cut(cyl(S, 24.6, -9.9, 9.9)).cut(cyl(E, 16.2, -9.9, 9.9))
     u = u.cut(cyl(S, 4.1, -20, 20)).cut(cyl(E, 4.1, -20, 20)).cut(cyl(A, 2.6, -20, 20)).cut(cyl(L, 2.1, -20, 20))
     room = poly([(E[0]-14.6, E[1]), (E[0]+14.6, E[1]), (14, 74), (-14, 74)], -9.8, 9.8)      # clearance for the folded forearm
@@ -74,7 +79,7 @@ def upper():
 
 def forearm():
     ex, ez = E; zb = 42+P["spacer"]
-    f = cyl(E, 15.5, -9.5, 9.5).union(cyl(TIP, 7, -9.5, 9.5)).union(box(TIP[0], ex, -9.5, 9.5, ez-7, ez+7))
+    f = cyl(E, 15.5, -9.5, 9.5).union(cyl(TIP, 6.5, -9.5, 9.5)).union(box(TIP[0], ex, -9.5, 9.5, ez-7, ez+7))
     f = f.union(poly([(TIP[0]-4, ez-5.5), (ex, ez-5.5), (ex-6, ez-42)], -9.5, 9.5))
     xz = poly([(ex-14, ez), (ex+14, ez), (13, 74), (-13, 74)], -70, 70)
     yz = polyx([(-9.5, ez), (9.5, ez), (9.5, ez-32), (C+9.5, 92), (C+9.5, 74), (C-9.5, 74), (C-9.5, 88), (-9.5, ez-40)], -70, 70)
@@ -87,8 +92,7 @@ def forearm():
     return f.cut(cyl(TIP, 2.6, -20, 20)).cut(slot)
 
 def foot():
-    prof = [(-19, 66), (17, 66), (24, 45), (36, 28), (38, 14), (30, 5), (16, 1), (0, 0), (-14, 2), (-25, 8), (-28, 18), (-24, 40)]
-    f = poly(prof, C-17, C+17).edges("|Y").fillet(1.5).cut(box(-11.2, 11.2, C-8.2, C+8.2, 42, 80)).cut(cyl((0, 59), 2.6, 0, 90))
+    f = poly([tuple(q) for q in P['sole']], C-17, C+17).edges("|Y").fillet(1.5).cut(box(-11.2, 11.2, C-8.2, C+8.2, 42, 80)).cut(cyl((0, 59), 2.6, 0, 90))
     for c, r in (((-15, 20), 8), ((4, 19), 9), ((23, 19), 8), ((-6, 34), 4), ((16, 35), 5)): f = f.cut(cyl(c, r, 0, 90))
     return f
 def spacer(): return box(-10.8, 10.8, C-7.8, C+7.8, 42, 42+P["spacer"])
@@ -119,16 +123,17 @@ if __name__ == "__main__":
     pins = hw["anchor_out"].union(hw["anchor_in"]).union(hw["link_pin"])
     for d in (0, 20, 40, 60, 75, 85):
         r = rot(low, E, -d); rep["elbow"][d] = [vol(r, parts["upper"]), vol(rot(hw["lever_pin"], E, -d), parts["upper"]), vol(r, hw["link_pin"])]
-    for d in (-26, -13, 0, 23, 46, 58):
+    for d in [P['stop'][0], -13, 0, 23, 46, P['stop'][1]]:
         u = rot(parts["upper"], S, d); rep["shoulder"][d] = [vol(u, parts["mount"]), vol(rot(hw["stop_pin"], S, d), parts["mount"]), vol(rot(pins, S, d), parts["mount"])]
-    for th, fl in ((-26, 0), (-26, 25), (-13, 45), (0, 60), (0, 75), (20, 80), (46, 60), (58, 60), (58, 85)):
+    lo, hi = P['stop']
+    for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (46, 60), (hi, 60), (hi, 85)):
         rep["combined"][f"{th}/{fl}"] = [vol(rot(rot(low.union(hw["lever_pin"]), E, -fl), S, th), parts["mount"])]
     rep["fit"] = dict(forearm_foot=vol(parts["forearm"], parts["foot"]), forearm_spacer=vol(parts["forearm"], parts["spacer"]))
     rep["positive_control_overextend_8deg"] = vol(rot(low, E, 8), parts["upper"])
     clash = max(max(x) for k in ("elbow", "shoulder", "combined") for x in rep[k].values()); fit = max(rep["fit"].values())
     if clash > 1: bad.append(f"clash {clash}")
     if fit > 1: bad.append(f"fit {fit}")
-    past = vol(rot(hw["stop_pin"], S, 62), parts["mount"]); rep["positive_control_shoulder_62deg"] = past
+    past = vol(rot(hw["stop_pin"], S, P['stop'][1]+4), parts["mount"]); rep["positive_control_shoulder_past_stop"] = past
     if past <= 0: bad.append("shoulder stop missing")
     if rep["positive_control_overextend_8deg"] <= 0: bad.append("extension stop missing / collision test blind")
     rep["total_solid_g"] = sum(x["solid_g"] for x in rep["parts"].values()); rep["total_est_print_g"] = sum(x["est_print_g"] for x in rep["parts"].values())
