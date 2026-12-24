@@ -59,7 +59,7 @@ def prosthesis_xml(D, q, stl, show=False):
     V = vest_stiffness(D); kv = q['vest']
     O = m((fx, 30-D.get('longer', 0)), y)                                                                    # foot frame
     pts = [p for a, c in zip(D['sole'], D['sole'][1:]+D['sole'][:1]) for p in (a, ((a[0]+c[0])/2, (a[1]+c[1])/2)) if p[1] < 40]
-    sole = ''.join(f'<geom name="sole{i}_{j}" type="sphere" size=".004" pos="{v(m((p[0]*(1-.004*1000/45), max(p[1], 0)+4-(0 if p[1] < 20 else 3)-D.get('longer', 0)), y+j*w)-O+np.array([0, 0, q["short"]/1000]))}" mass="0" contype="4" conaffinity="2" friction="{q["mu"]*D.get("grip", 1.)} .003 .0001" solref="0.006 1" condim="3" rgba=".2 .2 .25 1"/>' for i, p in enumerate(pts) for j in (-1, 1))
+    sole = ''.join(f'<geom name="sole{i}_{j}" type="sphere" size=".004" pos="{v(m((p[0]*(1-.004*1000/45), max(p[1], 0)+4-(0 if p[1] < 20 else 3)-D.get('longer', 0)), y+j*w)-O+np.array([0, 0, q["short"]/1000]))}" mass="0" contype="4" conaffinity="2" priority="1" friction="{q["mu"]*D.get("grip", 1.)} .003 .0001" solref="0.013 1" condim="3" rgba=".2 .2 .25 1"/>' for i, p in enumerate(pts) for j in (-1, 1))
     ms = lambda n: f'<geom type="mesh" mesh="{n}" contype="0" conaffinity="0" group="2" mass="0" rgba="{dict(foot=".15 .15 .2 1", vest_shell=".25 .45 .55 1").get(n, "1 .55 .1 1")}"/>'
     mesh = lambda n, o: '' if not show else ms(n).replace('type=', f'pos="{v(-o)}" type=', 1)
     sc = q['m']; sj = 'solreflimit="0.004 1"'; off = np.array([0, .094, 0])               # stl frame has y=0 at the mechanism plane
