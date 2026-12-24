@@ -38,6 +38,29 @@ def learn(D, ex, lib, seed=0, gens=10, pop=14, T=4.):
             U = es.ask(); f = many([LO+np.array(u)*(HI-LO) for u in U]); es.tell(U, list(f)); j = int(np.argmin(f))
             if f[j] < best[1]: best = LO+np.array(U[j])*(HI-LO), f[j]
     return best[0], float(many([best[0]], HARD)[0])
+FAM = [(h, w) for w in ('together', 'turn') for h in (0, 1)]      # hind paws together or in turn; hind left lands with the sound front paw's first or second half
+def family(x): return int(.25 <= x[3] % 1 < .75), ('turn' if abs((x[4]+.5) % 1-.5) > .25 else 'together')
+def starts():
+    W = [[P, .66, .66, h, hh, 0, -.02, .04, 0, .04, 0, 0, -.02] for P in (.45, .55, .66) for h in (0., .25, .5, .75) for hh in (0., .5)]
+    return [np.array(x, float) for x in W+json.loads((R/'bench/gaits.json').read_text())+[q[1][:13] for q in json.loads((R/'sim3d/found_gaits.json').read_text())]]
+def learn_wide(dogs, ex, g1=8, g2=16, pop=12, T=4., log=None):
+    """Longer practice for several dogs at once, dogs: [(design, seed)]. Every dog tries all four families of walks and drops the worse half later, so an early lucky walk does not decide.
+    Returns per dog: walk, effort on all five conditions, and the best effort of every family on the way"""
+    import cma, warnings; warnings.filterwarnings('ignore'); H = HARD[:4]; X = starts(); n4 = len(H)
+    def many(J, H=H): r = [s for s, _ in ex.map(hard, [(D, x, h, T) for D, x in J for h in H], chunksize=2)]; return np.array(r).reshape(len(J), -1).mean(1)
+    U = {id(D): D for D, _ in dogs}; E = {k: many([(D, x) for x in X]) for k, D in U.items()}; runs = []
+    for i, (D, sd) in enumerate(dogs):
+        for f, fam in enumerate(FAM):
+            o = [j for j in np.argsort(E[id(D)]) if family(X[j]) == fam][:3]; j = o[sd % len(o)]      # dogs differ: each begins from another good walk of the family
+            runs.append(dict(dog=i, D=D, fam=fam, best=(E[id(D)][j], X[j]), es=cma.CMAEvolutionStrategy((np.clip(X[j], LO, HI)-LO)/(HI-LO), .1, dict(bounds=[0, 1], popsize=pop, seed=sd*10+f+1, verbose=-9))))
+    for g in range(g1+g2):
+        if g == g1: runs = [q for i in range(len(dogs)) for q in sorted([q for q in runs if q['dog'] == i], key=lambda q: q['best'][0])[:2]]
+        A = [q['es'].ask() for q in runs]; Z = [LO+np.array(u)*(HI-LO) for us in A for u in us]; e = many([(q['D'], z) for q, z in zip([q for q in runs for _ in range(pop)], Z)])
+        for i, q in enumerate(runs): f = e[pop*i:pop*i+pop]; q['es'].tell(A[i], list(f)); j = int(np.argmin(f)); q['best'] = min(q['best'], (f[j], Z[pop*i+j]), key=lambda z: z[0])
+        if log and g % 4 == 3: log(g+1, [round(float(q['best'][0]), 2) for q in runs])
+    C = [(q, x) for q in runs for x in (q['best'][1], LO+np.clip(q['es'].result.xfavorite, 0, 1)*(HI-LO))]; e = many([(q['D'], x) for q, x in C], HARD); out = []      # best single try or the centre of the search: whichever holds in all five conditions
+    for i in range(len(dogs)): k = min([k for k, (q, _) in enumerate(C) if q['dog'] == i], key=lambda k: e[k]); out.append((C[k][1], float(e[k])))
+    return out
 rr = lambda x: {k: rr(y) for k, y in x.items()} if isinstance(x, dict) else (None if x is None else round(float(x), 2))
 if __name__ == '__main__':
     with ProcessPoolExecutor(int(sys.argv[2]) if len(sys.argv) > 2 else 8) as ex:
