@@ -8,6 +8,8 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
     paws = {b.paw[n]: i for i, n in enumerate(legs)}; tr = m.body('trunk').id; pros = {i for i in range(m.ngeom) if 'sole' in (m.geom(i).name or '')}; chest = m.geom('chest').id; mech = {i for i in range(m.ngeom) if m.geom_contype[i] == 4}
     PB = ((0, m.body('fore').id), (6, m.body('upper').id)) if D else (); AQ = [m.joint(x).qposadr[0] for x in ('sh', 'el')] if D else []
     ghost = D and D.get('ideal', {}).get('clear'); air = False; G_ = sorted(pros)      # ideal: a foot that never touches the floor on its way forward. Only for asking what limits the dog
+    if D and D.get('ideal', {}).get('tuck'):      # ideal: the leg is folded away and held (give a narrow 'stop'), its foot never touches the floor. What the leg costs just by being carried
+        d.qpos[AQ[0]] = math.radians(sum(D['stop'])/2); m.geom_contype[G_] = 0; m.geom_conaffinity[G_] = 0
     n = int(T/m.opt.timestep); log = np.zeros((n, 42)); f6 = np.zeros(6); bw = b.BW; frames = []; fell = None
     for i in range(n):
         t = d.time
