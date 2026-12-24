@@ -11,7 +11,7 @@ def job(a):
     D, kind, x, i = a
     if kind == 'walk': s, m = ad.hard((D, x, ad.HARD[i], 4.4)); return s, m.get('pros', {}).get('mean', 0)
     if kind == 'stand': m = scene((D, x, x, [q for q in scenes(9000) if q[0] == 'stand0'][0])); return m.get('fell') is not None, m.get('pros', {}).get('mean', 0)
-    s = [q for q in scenes(9000+i//10*100) if q[0] == f'lie{i%10}'][0]; m = scene((D, x, x, s)); return (m.get('fell') is not None or not m.get('up_ok')), m.get('lie_peak', 2)
+    s = [q for q in scenes(9000+i//10*100) if q[0] == f'lie{i%10}'][0]; m = scene((D, x, x, s)); return (m.get('fell') is not None or not m.get('up_ok')), m.get('lie_peak', 2)+.5*min(max(m.get('rest', 1)-.06, 0), 1)      # rest: how hard the folded leg keeps pushing on the chest
 def total(r):
     """four walks, six lyings, standing -> one number"""
     w = np.mean([z[0] for z in r[:4]]); l = r[4:10]; return float(w+.35*sum(bool(z[0]) for z in l)+.8*max(np.mean([z[1] for z in l])-.4, 0)+3*max(.25-r[10][1], 0)+(2 if r[10][0] else 0))
