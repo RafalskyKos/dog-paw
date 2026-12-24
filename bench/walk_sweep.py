@@ -9,4 +9,4 @@ if __name__=='__main__':
     with ProcessPoolExecutor(8) as ex: O=list(ex.map(go,J,chunksize=4))
     for n in V:
         q=[r for k,r in O if k==n]; e=np.array([s for s,_ in q]).reshape(-1,3).mean(1); o=np.argsort(e)[:3]; M=[q[3*i+h][1] for i in o for h in range(3) if 'FL' in q[3*i+h][1]]
-        print(n.ljust(14),'best effort',e[o].round(2),'gaits',o,'FL %.2f/%.2f P %.2f/%.2f drag %.3f v/ref %.2f roll %.1f bob %.0f side %.2f'%tuple(np.mean([[m['FL']['peak'],m['FL']['mean'],m['pros']['peak'],m['pros']['mean'],m['pros']['drag'],m['v']/m['v_ref'],m['roll'],m['bob'],m['pros']['side']] for m in M],0)),flush=True)
+        print(n.ljust(14),'best effort',e[o].round(2),'gaits',o,'FL %.2f/%.2f P %.2f/%.2f drag %.3f v/ref %.2f roll %.1f bob %.0f side %.2f fold %.1f'%tuple(np.mean([[m['FL']['peak'],m['FL']['mean'],m['pros']['peak'],m['pros']['mean'],m['pros']['drag'],m['v']/m['v_ref'],m['roll'],m['bob'],m['pros']['side'],m['fold']] for m in M],0)),flush=True)

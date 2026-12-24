@@ -41,6 +41,7 @@ def metrics(r, t0=3.):
     for i, n in enumerate(r['legs']): on = F[:, i] > .03; out[n] = dict(peak=float(F[:, i].max()), mean=float(F[:, i].mean()), duty=float(on.mean()))
     out['pros'] = dict(peak=float(P[:, 2].max()), mean=float(P[:, 2].mean()), duty=float((P[:, 2] > .03).mean()), side=float(abs(P[:, 1]).max()), drag=float(P[:, 0].mean()))
     out.update(roll=float(np.ptp(np.percentile(s[:, 10], (2, 98)))), pitch=float(np.ptp(np.percentile(s[:, 11], (2, 98)))), bob=float(np.ptp(np.percentile(s[:, 15], (2, 98)))*1000), rub=float(s[:, COL['rub']].max()), chest=float(s[:, 8].max()), drift=float(np.ptp(s[:, 14])*1000), yaw=float(np.ptp(s[:, 12])))
+    on = s[:, 7] > .15; out['fold'] = float(np.percentile(-s[on, 26], 95)) if on.any() else 0.      # elbow bend while the prosthesis carries
     return out
 if __name__ == '__main__':
     import json, time
