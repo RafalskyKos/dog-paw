@@ -1,4 +1,6 @@
-"""BENCHMARK v3. Fixed on 2026-12-23.
+"""BENCHMARK v5. Fixed on 2026-12-24.
+v5 against v4: same scenes, limits and weights; the learning dog always practises both families of walks (front leg and prosthesis taking turns, or landing together), because v4 left that to luck and it moved the score by up to 4 points. Larger library of starting walks.
+v4 against v3: muscle energy, realistic stride, longer learning.
 v3 against v2: (1) the simulated dog now steps to stay balanced when standing and keeps its body over its paws; (2) new group "natural": the prosthesis must not carry more than a real front leg does. v2 did not notice that a leg took 1.15 body weights at every step while the sound leg hung idle; the learning dog now also avoids that.
 v2: The same tests and the same scoring for every design, three dogs that learned to walk on their own.
 v1 judged one dog: its score moved by 4 points either way depending on the walk that dog happened to learn. Scenes, limits and weights are those of v1.
@@ -10,7 +12,7 @@ from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 4
+VERSION = 5
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f

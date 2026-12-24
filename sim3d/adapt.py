@@ -31,8 +31,8 @@ def learn(D, ex, lib, seed=0, gens=10, pop=14, T=4.):
     always judged on a slippery, a grippy and an ordinary walk with an imperfectly fitted leg. Same number of tries for every design."""
     import cma, warnings; warnings.filterwarnings('ignore'); H = HARD[:4]; X = [np.array(x, float) for x in lib]+[gait(seed*5000+i) for i in range(6)]
     many = lambda Z, H=H: np.array([s for s, _ in ex.map(hard, [(D, x, h, T) for x in Z for h in H])]).reshape(len(Z), -1).mean(1)
-    E = many(X); o = np.argsort(E)[:2]; best = X[o[0]], E[o[0]]
-    for r, i in enumerate(o):                                      # two best starts, so one unlucky start does not decide
+    E = many(X); o = list(np.argsort(E)); fam = lambda x: .15 < (x[3]+x[4]) % 1 < .5; o = [o[0]]+[i for i in o if fam(X[i]) != fam(X[o[0]])][:1]; best = X[o[0]], E[o[0]]
+    for r, i in enumerate(o):                                      # the best start of each family of walks: front leg and prosthesis taking turns, or landing together. Luck must not choose the family
         es = cma.CMAEvolutionStrategy((np.clip(X[i], LO, HI)-LO)/(HI-LO), .06, dict(bounds=[0, 1], popsize=pop, seed=seed*10+r+1, verbose=-9))
         for _ in range(gens//2):
             U = es.ask(); f = many([LO+np.array(u)*(HI-LO) for u in U]); es.tell(U, list(f)); j = int(np.argmin(f))
