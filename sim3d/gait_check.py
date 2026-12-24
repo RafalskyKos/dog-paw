@@ -1,6 +1,6 @@
 """Does the simulated dog choose a believable walk? Control: a sound dog on four legs, learning by the same rules, must move its hind legs in turn (half a stride apart).
 Then the same dog on three legs and with a prosthesis: free to choose, or held to stepping in turn. Prints what the choice costs, term by term.
-usage: gait_check.py v0.17 [-g 20] [-seeds 2] [-w 9]"""
+usage: gait_check.py v0.17 [-g 20] [-seeds 2] [-w 9] [-v variants.json] [-o found.json]   -v: only these variants of the design, no control dogs"""
 from adapt import *
 import cma, time, warnings
 L4 = ('FL', 'FR', 'HL', 'HR'); WAYS = HARD[:3]
@@ -21,7 +21,8 @@ if __name__ == '__main__':
     a = sys.argv; opt = lambda n, d: type(d)(a[a.index(n)+1]) if n in a else d; D = design(a[1]); vest_stiffness(D); T0 = time.time(); lib = [np.r_[x, .5] for x in json.loads((R/'bench/gaits.json').read_text())]; g = np.random.default_rng(5)
     walk = [np.array([P, .64, .64, h, .5, 0, -.02, .02, 0, .02, 0, 0, 0, .5]) for P in (.5, .62, .75) for h in (.0, .25, .5, .75)]      # ordinary walks, slow and quick, any order of front and hind
     bound = [np.array([P, .64, .64, h, 0, 0, -.02, .04, 0, .04, 0, 0, 0, f]) for P in (.45, .55) for h in (.25, .5) for f in (.05, .5)]
-    C = [(n, d, l, mode) for n, d, l in (('sound', None, L4), ('three legs', None, ('FL', 'HL', 'HR')), (a[1], D, ('FL', 'HL', 'HR'))) for mode in ('free', 'turn')]
+    VAR = [(n, {**D, **c}, ('FL', 'HL', 'HR')) for n, c in json.loads(Path(opt('-v', '')).read_text()).items()] if '-v' in a else None; found = [np.array(q[1]) for q in json.loads((R/'sim3d/found_gaits.json').read_text())] if (R/'sim3d/found_gaits.json').exists() else []; lib += found
+    C = [(n, d, l, mode) for n, d, l in (VAR or ('sound', None, L4), ('three legs', None, ('FL', 'HL', 'HR')), (a[1], D, ('FL', 'HL', 'HR'))) for mode in ('free', 'turn')]
     with ProcessPoolExecutor(opt('-w', 9)) as ex:
         def many(J, W=WAYS, T=4.): r = list(ex.map(one, [(c[1], c[2], x, w, T) for c, x in J for w in W], chunksize=2)); n = len(W); return [r[n*i:n*i+n] for i in range(len(J))]
         f = lambda r: float(np.mean([q[0] for q in r])); st = [(c, held(x, c[3])) for c in C for x in walk+bound+lib]; r0 = many(st); runs = []
@@ -33,5 +34,6 @@ if __name__ == '__main__':
             for i, q in enumerate(runs): e = [f(z) for z in r[12*i:12*i+12]]; q[2].tell(U[i], e); j = int(np.argmin(e)); q[3] = min(q[3], (e[j], X[i][j]), key=lambda z: z[0])
             if k % 5 == 4: print(k+1, f'{time.time()-T0:.0f}s', [round(q[3][0], 2) for q in runs], flush=True)
         r = many([(q[0], q[3][1]) for q in runs], HARD, 5.)
+        if '-o' in a: Path(opt('-o', '')).write_text(json.dumps([[f'{q[0][0]} {q[0][3]}', q[3][1].tolist()] for q in runs]))
         for q, z in zip(runs, r):
             x = q[3][1]; ok = [t for _, t in z if t]; print(f'{q[0][0]:11} {q[0][3]:5} start {q[1]}: effort {f(z):.2f}, hind paws {apart(x):.2f} stride apart, period {x[0]:.2f}, falls {len(z)-len(ok)} |', ' '.join(f'{k} {np.mean([t[k] for t in ok]):.2f}' for k in ok[0]) if ok else '', '| gait', [round(float(v), 3) for v in x], flush=True)

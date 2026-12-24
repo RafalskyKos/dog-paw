@@ -7,6 +7,7 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
     b.ref.update(v=v, **(ref or {})); z0 = b.com()[2]; b.ref['z'] = b.ref.get('z', z0) if ref and 'z' in ref else z0-.002+dz
     paws = {b.paw[n]: i for i, n in enumerate(legs)}; tr = m.body('trunk').id; pros = {i for i in range(m.ngeom) if 'sole' in (m.geom(i).name or '')}; chest = m.geom('chest').id; mech = {i for i in range(m.ngeom) if m.geom_contype[i] == 4}
     PB = ((0, m.body('fore').id), (6, m.body('upper').id)) if D else (); AQ = [m.joint(x).qposadr[0] for x in ('sh', 'el')] if D else []
+    ghost = D and D.get('ideal', {}).get('clear'); air = False; G_ = sorted(pros)      # ideal: a foot that never touches the floor on its way forward. Only for asking what limits the dog
     n = int(T/m.opt.timestep); log = np.zeros((n, 42)); f6 = np.zeros(6); bw = b.BW; frames = []; fell = None
     for i in range(n):
         t = d.time
@@ -14,6 +15,10 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
         if i % 2 == 0: b.step(t, 2)
         mujoco.mj_step(m, d)
         if i % 2: log[i] = log[i-1]; continue
+        if ghost:
+            a_, w_ = math.degrees(d.qpos[AQ[0]]), d.qvel[m.joint('sh').dofadr[0]]; was = air
+            air = (w_ < .2 and a_ > D['stop'][0]+4) if air else (a_ > 8 and log[i-1, 7] < .04 and t > .3)
+            if air != was: m.geom_contype[G_] = 0 if air else 4; m.geom_conaffinity[G_] = 0 if air else 2
         fz = np.zeros(4); fp = np.zeros(3); wr = np.zeros(12); fc = fm = 0.
         for c in range(d.ncon):
             k = d.contact[c]; mujoco.mj_contactForce(m, d, c, f6); F = k.frame.reshape(3, 3).T@f6[:3]; g = {k.geom1, k.geom2}; F = F*(1 if m.geom_bodyid[k.geom1] == 0 else -1)
