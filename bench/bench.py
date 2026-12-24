@@ -65,7 +65,7 @@ def scene(a):
         s = L[:, 0] >= t0; f_ = F[s]; ton = f_[:, 35:41]; pk = int(np.argmax(np.abs(f_[:, 29:32]).sum(1))) if len(f_) else 0
         if len(f_): m['w_fore'] = f_[pk, 29:35].tolist(); m['w_ton'] = f_[pk, 35:41].tolist(); m['w_vest'] = f_[pk, 18:24].tolist(); on = f_[:, 6] > .05; m['w_vest_mean'] = f_[on, 18:24].mean(0).tolist() if on.any() else [0.]*6
         m['fold_walk'] = float(np.percentile(-L[s][:, 26][f_[:, 6] > .15], 95)) if (f_[:, 6] > .15).any() else 0.
-    if kind == 'lie': t = L[:, 0]; z = o.get('rate', 1.); rest = (t > .8+sc[1]+.5) & (t < .8+sc[1]+.88); down = t < .8+sc[1]+.88; m.update(lie_peak=float(F[down, 6].max()), rest=float(F[rest, 6].mean()) if rest.any() else 9., chest=float(F[rest, 7].mean()) if rest.any() else 0., up_ok=bool(r['fell'] is None and L[-1, 15] > r['brain'].z0-.03))
+    if kind == 'lie': t = L[:, 0]; z = o.get('rate', 1.); rest = (t > .8+sc[1]+.5) & (t < .8+sc[1]+.88); down = t < .8+sc[1]+.88; m.update(lie_peak=float(F[down, 6].max()), rest=float(F[rest, 6].mean()) if rest.any() else 9., chest=float(F[rest, 7].mean()) if rest.any() else 0., up_ok=bool(r['fell'] is None and L[-1, 15] > r['brain'].z0-.03 and (D is None or L[-1, 26] > -20)))
     return {k: v for k, v in m.items() if k != 'log'}
 def clip(x, bad, good): return float(np.clip((x-bad)/(good-bad), 0, 1)*100)
 def score(M, D, base, strength=None, mass=None):

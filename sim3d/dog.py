@@ -75,9 +75,9 @@ def prosthesis_xml(D, q, stl, show=False):
     ya, ro = np.radians(D.get('arc', [0, 0])); axs = np.array([-math.sin(ya)*math.cos(ro), math.cos(ya)*math.cos(ro), math.sin(ro)])      # tilted shoulder axle: the foot swings along an arc
     arcj = ''.join(f'<joint name="{n}" type="hinge" axis="{a}" stiffness="{k}" damping="{.03*k}" limited="true" range="-20 20" armature="1e-5"/>' for n, a, k in zip(('bside', 'btwist'), ('1 0 0', '0 0 1'), D.get('ball', [0, 0])) if k)      # rubber ball joint: sideways and twist, N m/rad
     body = f'''<body name="mount" pos="{v(MO-C0)}">{vest}{parts}{mesh('mount', MO+off)}{mesh('vest_shell', MO+off)}<site name="sF" pos="{v(F-MO)}"/>{f'<site name="sA" pos="{v(A-MO)}"/>' if bi else ''}
-     <body name="upper" pos="{v(S-MO)}">{arcj}<joint name="sh" axis="{v(axs)}" limited="true" range="{lo} {hi}" damping=".02" armature="1e-5" {sj}/>{_inertial(D, stl, 'upper', (S+off), sc)}{mesh('upper', S+off)}
+     <body name="upper" pos="{v(S-MO)}">{arcj}<joint name="sh" frictionloss="{D.get('joint_friction', 0)}" axis="{v(axs)}" limited="true" range="{lo} {hi}" damping=".02" armature="1e-5" {sj}/>{_inertial(D, stl, 'upper', (S+off), sc)}{mesh('upper', S+off)}
       {'' if bi else f'<site name="sA" pos="{v(A-S)}"/>'}<site name="sL" pos="{v(L-S)}"/>
-      <body name="fore" pos="{v(E-S)}"><joint name="el" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{_inertial(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
+      <body name="fore" pos="{v(E-S)}"><joint name="el" frictionloss="{D.get('joint_friction', 0)}" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{_inertial(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
        <site name="sB" pos="{v(tip-E)}"/>{bump(m((fx*.5+D['E'][0]*.5, 130), y*.5), m((fx, 66), y), .011, E)}
        <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off+[0, 0, D.get('longer', 0)/1000]), sc)}{mesh('foot', O+off+[0, 0, D.get('longer', 0)/1000])}{sole}</body></body></body></body>'''
     B = D.get('buffer'); buf = f'<fixed name="buffer" stiffness="{B["k"]}" springlength="{math.radians(lo+B["deg"]):.4f} 9" damping="{B.get("c", .02)}"><joint joint="sh" coef="1"/></fixed>' if B else ''      # rubber block that catches the swinging leg before the hard stop, N m/rad

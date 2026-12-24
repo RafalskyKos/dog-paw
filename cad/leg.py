@@ -108,11 +108,17 @@ def vest_pad():
     """soft foam, cut by hand: template. The window keeps all load off the scar."""
     v = P["vest"]; f = v["relief"]; return vest(-v["shell"]-v["pad"], -v["shell"], 2.0).cut(box(*f["x"], -60, P["body"]["c"][1], *f["z"]))
 
+def fold_bar(r=6.0, pad=1.5, down=20.0):
+    """centre of the bar that the front of the forearm meets when fully folded; pad: rubber"""
+    a, b = (E[0]+11, E[1]), (X+13, 74); n = math.dist(a, b); d = ((b[0]-a[0])/n, (b[1]-a[1])/n); k = down/-d[1]; p = (a[0]+k*d[0]-d[1]*(r+pad)-E[0], a[1]+k*d[1]+d[0]*(r+pad)-E[1])
+    t = math.radians(-P["flex_max"]); return (E[0]+p[0]*math.cos(t)+p[1]*math.sin(t), E[1]-p[0]*math.sin(t)+p[1]*math.cos(t)), r
+
 def upper():
     """Fork: two plates outside the tongue and the forearm head, joined by one web."""
     u = None; ex, ez = E
     for a, b in ((-16.5, -10), (10, 16.5)):
         q = hull([(S, 14 if B else 13), (A, 7), (E, 14), (L, 5.5)], a, b); u = q if u is None else u.union(q)
+        if B: c, br = fold_bar(); u = u.union(hull([(E, 12), (c, br+1.5), (S, 9)], a, b))
     u = u.union(poly([(TIP[0]-6, ez+9), (ex-15.5, ez+9), (ex-12, ez+15), (ex-3, ez+19), (ex-3, ez+24), (ex-14, ez+28), (TIP[0]-2, ez+24)], -10, 10))      # web = extension stop, 1.5 mm TPU pad below
     u = u.cut(cyl(S, 24.6, -9.9, 9.9)).cut(cyl(E, 16.2, -9.9, 9.9))
     if B: u = u.cut(cyl(S, 6, -20, 20)).cut(cyl(S, 9.55, -20, -11.5)).cut(cyl(S, 9.55, 11.5, 20))      # bearings 10x19x5
@@ -123,6 +129,7 @@ def upper():
     inner = forearm()
     for d in [*range(68, int(P['flex_max'])+3, 4), P['flex_max']]: u = u.cut(rot(inner, E, -d))
     for d in range(0, 13, 4): u = u.cut(rot(cyl(TIP, 3.2, -20, 20), E, -d))
+    if B: u = u.union(cyl(c, br, -10.5, 10.5))
     return u.cut(cyl((0, S[1]-16), 4.1, -20, 20))
 
 def forearm():
@@ -192,18 +199,18 @@ if __name__ == "__main__":
             rep["crank"][f"fork_{t}"] = vol(rot(parts["upper"].union(LK), S, t), fixed)
             for q in (0, 60, P['flex_max']): lp = rot(rot(low.union(hw["lever_pin"]), E, -q), S, t); rep["crank"][f"leg_{t}/{q}"] = vol(lp, fixed)
         if max(rep["crank"].values()) > 1: bad.append(f"crank {rep['crank']}")
-    for d in (0, 20, 40, 60, 75, 90, P['flex_max']):
+    for d in sorted({min(q, P['flex_max']) for q in (0, 20, 40, 60, 75, 90, P['flex_max'])}):
         r = rot(low, E, -d); rep["elbow"][d] = [vol(r, parts["upper"]), vol(rot(hw["lever_pin"], E, -d), parts["upper"]), vol(r, LK)]
     for d in [P['stop'][0], -13, 0, 23, min(46, P['stop'][1]), P['stop'][1]]:
         u = rot(parts["upper"], S, d); rep["shoulder"][d] = [vol(u, parts["mount"]), vol(rot(hw["stop_pin"], S, d), parts["mount"]), vol(rot(pins, S, d), parts["mount"])]
     lo, hi = P['stop']
     for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (min(46, hi), 60), (min(46, hi), 100), (hi, 60), (hi, 80), (hi, P['flex_max'])):
-        rep["combined"][f"{th}/{fl}"] = [vol(rot(rot(low.union(hw["lever_pin"]), E, -fl), S, th), parts["mount"])]
+        fl = min(fl, P['flex_max']); rep["combined"][f"{th}/{fl}"] = [vol(rot(rot(low.union(hw["lever_pin"]), E, -fl), S, th), parts["mount"])]
     rep["leverpin_vest"] = {f"{t}/{q}": vol(rot(rot(hw["lever_pin"], E, -q), S, t), torso(-.3)) for t in (0, P['stop'][1]) for q in (0, 30, 60, P['flex_max'])}      # metal pin against the vest, swung back
     if max(rep["leverpin_vest"].values()) > 1: bad.append(f"lever pin touches the vest {rep['leverpin_vest']}")
     if P.get("vest"):
         sh = parts["vest_shell"]; rep["vest"] = {"shell_mount": vol(sh, parts["mount"]), "shell_pad": vol(sh, parts["vest_pad"]),
-            **{f"shell_leg_{t}/{f}": vol(rot(rot(low, E, -f).union(parts["upper"]), S, t), sh) for t, f in ((P["stop"][0], 60), (0, 0), (0, 90), (min(40, P["stop"][1]), 100), (P["stop"][1], P["flex_max"]))}}
+            **{f"shell_leg_{t}/{f}": vol(rot(rot(low, E, -f).union(parts["upper"]), S, t), sh) for t, f in ((P["stop"][0], min(60, P["flex_max"])), (0, 0), (0, min(90, P["flex_max"])), (min(40, P["stop"][1]), min(100, P["flex_max"])), (P["stop"][1], P["flex_max"]))}}
         if max(rep["vest"].values()) > 1: bad.append(f"vest {rep['vest']}")
     rep["fit"] = dict(forearm_foot=vol(parts["forearm"], parts["foot"]), forearm_spacer=vol(parts["forearm"], parts["spacer"]))
     rep["positive_control_overextend_8deg"] = vol(rot(low, E, 8), parts["upper"])
@@ -212,6 +219,9 @@ if __name__ == "__main__":
     if fit > 1: bad.append(f"fit {fit}")
     past = vol(rot(hw["stop_pin"], S, P['stop'][1]+4), parts["mount"]); rep["positive_control_shoulder_past_stop"] = past
     if past <= 0: bad.append("shoulder stop missing")
+    if B:                                                                     # the elbow must stop before the band passes its axle, or the leg stays folded
+        deep = vol(rot(low, E, -P['flex_max']-5), parts["upper"]); rep["positive_control_overfold_5deg"] = deep
+        if deep <= 0: bad.append("fold stop missing")
     if rep["positive_control_overextend_8deg"] <= 0: bad.append("extension stop missing / collision test blind")
     rep["total_solid_g"] = sum(x["solid_g"] for x in rep["parts"].values()); rep["total_est_print_g"] = sum(x["est_print_g"] for x in rep["parts"].values())
     (OUTD/"geometry_report.json").write_text(json.dumps(rep, indent=1))
