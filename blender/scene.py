@@ -20,14 +20,14 @@ def put(o,par):
 def stl(f,m,par):
     bpy.ops.wm.stl_import(filepath=str(R/f'out/stl/{f}.stl'),global_scale=K); o=bpy.context.object; o.name=f; o.data.materials.append(M[m]); put(o,par); return o
 stl('mount','lime',root); stl('vest_shell','shell',root); stl('vest_pad','vest',root); stl('upper','dark',sh); stl('forearm','blue',el); stl('foot','tpu',el); stl('spacer','dark',el)
-for n,p in dict(shoulder_axle=root,front_pin=root,stop_pin=sh,elbow_axle=sh,anchor_out=sh,anchor_in=sh,**({'link_out':sh,'link_in':sh} if D.get('outer_links') else {'link_pin':sh}),lever_pin=el,foot_bolt=el).items(): stl('hw_'+n,'steel',p)
+for n,p in dict(shoulder_axle=root,front_pin=root,stop_pin=sh,elbow_axle=sh,**(dict(crank_out=root,crank_in=root,band_pin_out=root,band_pin_in=root) if D.get('biceps') else dict(anchor_out=sh,anchor_in=sh)),**({'link_out':sh,'link_in':sh} if D.get('outer_links') else {'link_pin':sh}),lever_pin=el,foot_bolt=el).items(): stl('hw_'+n,'steel',p)
 def elastic(n,pa,A,pb,B,r=.03):
     a=empty(n+'_a',Vector(A)*K,pa); b=empty(n+'_b',Vector(B)*K,pb)
     bpy.ops.mesh.primitive_cylinder_add(radius=r,depth=1); o=bpy.context.object; o.name=n; o.data.materials.append(M['band'])
     for v in o.data.vertices: v.co=Vector((v.co.x,v.co.z+.5,-v.co.y))
     c=o.constraints.new('COPY_LOCATION'); c.target=a
     c=o.constraints.new('STRETCH_TO'); c.target=b; c.rest_length=1; c.volume='NO_VOLUME'
-for y in (-19.5,19.5): elastic(f'elbow_band{y}',sh,v3(D['anchor'],y),el,(D['E'][0]-D['lever'],y,D['E'][1]))
+for y in (-19.5,19.5): elastic(f'elbow_band{y}',root if D.get('biceps') else sh,v3(D.get('biceps') or D['anchor'],y),el,(D['E'][0]-D['lever'],y,D['E'][1]))
 for y in ((-19,19) if D.get('outer_links') else (-3,3)): elastic(f'swing_band{y}',root,v3(D['front'],y),sh,v3(D['link_pin'],y),.024)
 dog=[]
 def ell(c,r,ry=0,m='fur'):

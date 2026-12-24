@@ -28,6 +28,13 @@ def hull(circles, y0, y1):
         return h[:-1]
     return poly(half(pts)+half(pts[::-1]), y0, y1)
 
+B = P.get("biceps")                                                           # elbow band held by a fixed crank on the shoulder axle, not by the swinging fork
+def key(r, f, y0, y1): return cyl(S, r, y0, y1).intersect(box(S[0]-20, S[0]+20, y0, y1, S[1]-f, S[1]+f))      # round bar with two flats
+def crank(y0=22.0, y1=26.0, g=0.): return hull([(S, 10+g), (B, 5+g)], y0, y1)
+def cranks():
+    """aluminium plate 4 mm, two alike; the band runs between plate and fork, so the pin near the chest stays short"""
+    c = crank().cut(key(5.03, 3.03, 0, 30)).cut(cyl(B, 2.5, 0, 30)); return dict(crank_in=c, crank_out=c.translate((0, -48, 0)), band_pin_in=cyl(B, 2.5, 17.2, 26), band_pin_out=cyl(B, 2.5, -26, -17.2))
+
 def torso(grow=0.0):
     """Placeholder chest with vest: ellipsoid. Replace with the 3D scan."""
     (x, y, z), (a, b, c) = P["body"]["c"], P["body"]["r"]
@@ -51,14 +58,18 @@ def mount():
     if not OUT: tongue = tongue.cut(slot); arm = arm.cut(slot)
     m = tongue.union(arm).cut(skin).union(cradle).union(ribs)
     if OUT: m = m.cut(slot.translate((0, 19.5, 0)).intersect(box(-90, 90, 16.5, 23, 150, 400)))      # inner swing band runs beside the plate
-    m = m.cut(cyl(S, 4.6, -20, 12))
-    for a, c in ((-9.5, -4.5), (4.5, 9.5)): m = m.cut(cyl(S, 8.05, a, c))
+    if B:                                                                      # the axle is fixed here, bearings sit in the fork
+        m = m.cut(key(5.05, 3.05, -9.6, 9.6))
+        for sg in (-1, 1): m = m.cut(cyl(S, 11, *sorted((sg*9.6, sg*27.5)))).cut(crank(*sorted((sg*16.6, sg*27.5)), 1.))
+    else:
+        m = m.cut(cyl(S, 4.6, -20, 12))
+        for a, c in ((-9.5, -4.5), (4.5, 9.5)): m = m.cut(cyl(S, 8.05, a, c))
     lo, hi = P["stop"]
     for i in range(73):
         t = math.radians(lo+(hi-lo)*i/72); m = m.cut(cyl((-16*math.sin(t), z-16*math.cos(t)), 4.2, -12, 12))
     m = m.cut(cyl(F, 2.1, -20, 20))
     up, fo = upper(), forearm(); hw = hardware(); fm = P["flex_max"]                      # clearance for the leg at every shoulder angle
-    pins = cyl(A, 4.0, -22.5, 22.5).union(cyl(L, 3.6, -22.5 if OUT else -16.6, 22.5 if OUT else 16.6)); tip = cyl(TIP, 3.6, -22.5, 22.5)
+    pins = cyl(L, 3.6, -22.5 if OUT else -16.6, 22.5 if OUT else 16.6); pins = pins if B else pins.union(cyl(A, 4.0, -22.5, 22.5)); tip = cyl(TIP, 3.6, -22.5, 22.5)
     for d in [lo-1]+list(range(int(lo)+4, int(hi)-3, 5))+[hi-5, hi, hi+1]:
         m = m.cut(rot(up, S, d)).cut(rot(pins, S, d))
         if d > 20:
@@ -101,10 +112,12 @@ def upper():
     """Fork: two plates outside the tongue and the forearm head, joined by one web."""
     u = None; ex, ez = E
     for a, b in ((-16.5, -10), (10, 16.5)):
-        q = hull([(S, 13), (A, 7), (E, 14), (L, 5.5)], a, b); u = q if u is None else u.union(q)
+        q = hull([(S, 14 if B else 13), (A, 7), (E, 14), (L, 5.5)], a, b); u = q if u is None else u.union(q)
     u = u.union(poly([(TIP[0]-6, ez+9), (ex-15.5, ez+9), (ex-12, ez+15), (ex-3, ez+19), (ex-3, ez+24), (ex-14, ez+28), (TIP[0]-2, ez+24)], -10, 10))      # web = extension stop, 1.5 mm TPU pad below
     u = u.cut(cyl(S, 24.6, -9.9, 9.9)).cut(cyl(E, 16.2, -9.9, 9.9))
-    u = u.cut(cyl(S, 4.1, -20, 20)).cut(cyl(E, 4.1, -20, 20)).cut(cyl(A, 2.6, -20, 20)).cut(cyl(L, 2.1, -20, 20))
+    if B: u = u.cut(cyl(S, 6, -20, 20)).cut(cyl(S, 9.55, -20, -11.5)).cut(cyl(S, 9.55, 11.5, 20))      # bearings 10x19x5
+    else: u = u.cut(cyl(S, 4.1, -20, 20)).cut(cyl(A, 2.6, -20, 20))
+    u = u.cut(cyl(E, 4.1, -20, 20)).cut(cyl(L, 2.1, -20, 20))
     room = poly([(E[0]-16.6, E[1]), (E[0]+11.6, E[1]), (X+14, 74), (X-14, 74)], -9.8, 9.8)      # clearance for the folded forearm
     for d in range(66, int(P['flex_max'])+4, 4): u = u.cut(rot(room, E, -d))
     inner = forearm()
@@ -126,6 +139,9 @@ def forearm():
         f = f.union(poly([q(e0, 14.5), q(e0, 11), q(e0+18, 6), q(e1, 6), q(e1+14, 13)], -w, w))
     f = f.cut(cyl(E, 4.6, -20, 20))
     for a, b in ((-9.5, -4.5), (4.5, 9.5)): f = f.cut(cyl(E, 8.05, a, b))
+    if B:                                                                      # room for the link pins when the elbow is fully folded
+        for d in range(84, int(P['flex_max'])+2, 3):
+            for sg in (-1, 1): f = f.cut(rot(cyl(L, 2.6, *sorted((sg*9.8, sg*22))), E, d))
     slot = box(-2.6, 2.6, C-20, C+20, 53, 65).union(cyl((0, 53), 2.6, C-20, C+20)).union(cyl((0, 65), 2.6, C-20, C+20))
     return f.cut(cyl(TIP, 2.6, -20, 20)).cut(slot.translate((X, 0, 0)))
 
@@ -141,9 +157,12 @@ def hardware():
     h = dict(shoulder_axle=cyl(S, 4, -19, 18), stop_pin=cyl((0, S[1]-16), 4, -17, 17), elbow_axle=cyl(E, 4, -20, 20),
              lever_pin=cyl(TIP, 2.5, -21.5, 21.5),
              anchor_out=cyl(A, 2.5, -21.5, -10.2), anchor_in=cyl(A, 2.5, 10.2, 21.5), foot_bolt=cyl((X, 59), 2.5, C-19, C+19))
+    if B:
+        for n in ('anchor_out', 'anchor_in'): h.pop(n)
+        h.update(shoulder_axle=cyl(S, 5, 9.6, 21.5).union(cyl(S, 5, -21.5, -9.6)).union(key(5, 3, -27, 27)), elbow_axle=cyl(E, 4, -16.5, 16.5), **cranks())
     h.update(dict(front_pin=cyl(F, 2, -21.5, 21.5), link_out=cyl(L, 2, -21.5, -10.2), link_in=cyl(L, 2, 10.2, 21.5)) if OUT else dict(front_pin=cyl(F, 2, -9.5, 9.5), link_pin=cyl(L, 2, -16.5, 16.5)))
     return h
-UP, LOW = ("anchor_out", "anchor_in", "link_pin", "link_out", "link_in", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
+UP, LOW = (*(() if B else ("anchor_out", "anchor_in")), "link_pin", "link_out", "link_in", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
 FILL = dict(mount=.55, upper=.6, forearm=.65, foot=1.0 if P.get('slots') else .5, spacer=1.0, vest_shell=1.0, vest_pad=1.0)   # guess of real/solid weight; replace by slicer value
 DENS = dict(foot=1.21e-3, vest_pad=.06e-3)
 if P.get("material"):                                                         # strength is computed for solid parts, so they are weighed solid too
@@ -166,17 +185,25 @@ if __name__ == "__main__":
     vol = lambda a, b: round(sum(x.Volume() for x in a.intersect(b).solids().vals()), 1)
     rep["skin_overlap"] = vol(parts["mount"], torso(-.3)); low = parts["forearm"].union(parts["foot"]); rep["elbow"] = {}; rep["shoulder"] = {}; rep["combined"] = {}
     LK = hw["link_out"].union(hw["link_in"]) if OUT else hw["link_pin"]
-    pins = hw["anchor_out"].union(hw["anchor_in"]).union(LK)
+    pins = LK if B else hw["anchor_out"].union(hw["anchor_in"]).union(LK)
+    if B:                                                                     # fixed cranks against everything that moves, the mount and the chest
+        fixed = hw["crank_out"].union(hw["crank_in"]).union(hw["band_pin_out"]).union(hw["band_pin_in"]); rep["crank"] = dict(mount=vol(fixed, parts["mount"]), skin=vol(fixed, torso(-.3)), axle_mount=vol(hw["shoulder_axle"], parts["mount"]))
+        for t in (P['stop'][0], 0, 25, P['stop'][1]):
+            rep["crank"][f"fork_{t}"] = vol(rot(parts["upper"].union(LK), S, t), fixed)
+            for q in (0, 60, P['flex_max']): lp = rot(rot(low.union(hw["lever_pin"]), E, -q), S, t); rep["crank"][f"leg_{t}/{q}"] = vol(lp, fixed)
+        if max(rep["crank"].values()) > 1: bad.append(f"crank {rep['crank']}")
     for d in (0, 20, 40, 60, 75, 90, P['flex_max']):
         r = rot(low, E, -d); rep["elbow"][d] = [vol(r, parts["upper"]), vol(rot(hw["lever_pin"], E, -d), parts["upper"]), vol(r, LK)]
-    for d in [P['stop'][0], -13, 0, 23, 46, P['stop'][1]]:
+    for d in [P['stop'][0], -13, 0, 23, min(46, P['stop'][1]), P['stop'][1]]:
         u = rot(parts["upper"], S, d); rep["shoulder"][d] = [vol(u, parts["mount"]), vol(rot(hw["stop_pin"], S, d), parts["mount"]), vol(rot(pins, S, d), parts["mount"])]
     lo, hi = P['stop']
-    for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (46, 60), (46, 100), (hi, 60), (hi, 80), (hi, P['flex_max'])):
+    for th, fl in ((lo, 0), (lo, 25), (lo, 60), (-13, 45), (0, 60), (0, 75), (20, 80), (min(46, hi), 60), (min(46, hi), 100), (hi, 60), (hi, 80), (hi, P['flex_max'])):
         rep["combined"][f"{th}/{fl}"] = [vol(rot(rot(low.union(hw["lever_pin"]), E, -fl), S, th), parts["mount"])]
+    rep["leverpin_vest"] = {f"{t}/{q}": vol(rot(rot(hw["lever_pin"], E, -q), S, t), torso(-.3)) for t in (0, P['stop'][1]) for q in (0, 30, 60, P['flex_max'])}      # metal pin against the vest, swung back
+    if max(rep["leverpin_vest"].values()) > 1: bad.append(f"lever pin touches the vest {rep['leverpin_vest']}")
     if P.get("vest"):
         sh = parts["vest_shell"]; rep["vest"] = {"shell_mount": vol(sh, parts["mount"]), "shell_pad": vol(sh, parts["vest_pad"]),
-            **{f"shell_leg_{t}/{f}": vol(rot(rot(low, E, -f).union(parts["upper"]), S, t), sh) for t, f in ((P["stop"][0], 60), (0, 0), (0, 90), (40, 100), (P["stop"][1], P["flex_max"]))}}
+            **{f"shell_leg_{t}/{f}": vol(rot(rot(low, E, -f).union(parts["upper"]), S, t), sh) for t, f in ((P["stop"][0], 60), (0, 0), (0, 90), (min(40, P["stop"][1]), 100), (P["stop"][1], P["flex_max"]))}}
         if max(rep["vest"].values()) > 1: bad.append(f"vest {rep['vest']}")
     rep["fit"] = dict(forearm_foot=vol(parts["forearm"], parts["foot"]), forearm_spacer=vol(parts["forearm"], parts["spacer"]))
     rep["positive_control_overextend_8deg"] = vol(rot(low, E, 8), parts["upper"])

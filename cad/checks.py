@@ -5,13 +5,19 @@ N, lev, off, c, z0 = P["design_N"], P["lever"], P.get("foot_x", 0)-E[0], P["cant
 def rotp(p, o, d):
     t = math.radians(d); x, z = p[0]-o[0], p[1]-o[1]; return o[0]+x*math.cos(t)+z*math.sin(t), o[1]-x*math.sin(t)+z*math.cos(t)
 def line(p, q, o): l = math.dist(p, q); return l, abs((p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]))/l
-l0, a0 = line(TIP, A, E); free = l0-F0/k0; mx = max(line(rotp(TIP, E, -d), A, E)[0] for d in range(0, int(P["flex_max"])+1))
+B = P.get("biceps"); A = B or A; l0, a0 = line(TIP, A, E); free = l0-F0/k0; mx = max(line(rotp(TIP, E, -d), A, E)[0] for d in range(0, int(P["flex_max"])+1)); Mk = 0
+if B:                                                                         # band to the fixed crank: its length depends on both joints, and it twists the axle
+    for h in range(int(P["stop"][0]), int(P["stop"][1])+1, 2):
+        for d in range(0, int(P["flex_max"])+1, 5): l, a = line(B, rotp(rotp(TIP, E, -d), S, h), S); mx = max(mx, l); Mk = max(Mk, max(0, k0*(l-free))*a)
+    print(f"band twists the shoulder axle by {Mk/1000:.1f} N m at most")
 print(f"{VERSION}: elbow band free {free:.0f} mm, standing {l0:.0f}, max {mx:.0f} ({mx/free:.1f}x); folds at {F0*a0/off:.0f} N vertical")
 g0 = math.dist(L, F); gf = g0-sF/sk; gm = max(math.dist(rotp(L, S, d), F) for d in range(0, int(P["stop"][1])+1)); print(f"swing band free {gf:.0f} mm, standing {g0:.0f}, max {gm:.0f} ({gm/gf:.1f}x)")
 Mb = .3*N*E[1]; Ml = N*c+.2*N*E[1]; Ms = .3*N*z0
 s = dict(forearm_fore_aft=Mb/(19*(28**3-7**3)/12/14), forearm_lateral=Ml/((28-7)*19**2/6), extension_stop=Mb/(lev+1)/((lev-9)*19),
          swing_stop_on_tongue=Ms/16/(8*19), swing_stop_on_plates=Ms/16/(8*13), elbow_axle_on_plates=(N+Mb/(lev+1))/(8*13),
          tongue_root_bending=(N*(25+c)+.2*N*(P["S"][1]+30))/(58*19**2/6), swing_band_arm=300*(F[0]-10)/(19*22**2/6))
+ALU = 240.                                                                   # 6061-T6 yield, MPa
+if B: s.update(axle_flats_in_mount=Mk/(2*19.2*4**2/3), axle_flats_in_crank=Mk/2/(2*4*4**2/3), crank_bending=Mk/2/(4*10**2/6))
 def section_stress():
     """real forearm cross-sections with slot and groove; compression + both bendings at once, worst direction of push. (MPa, z)"""
     from leg import forearm, box
@@ -27,8 +33,10 @@ def section_stress():
     return worst
 sig, zw = section_stress(); s["forearm_real_section"] = sig; print(f"  weakest real forearm section at z={zw} mm")
 import json; from pathlib import Path; MATS = json.loads((Path(__file__).resolve().parent.parent/'materials.json').read_text()); mt = P.get('material', {})
-PART = dict(swing_stop_on_tongue='mount', tongue_root_bending='mount', swing_band_arm='mount', swing_stop_on_plates='upper', elbow_axle_on_plates='upper')
-def limit(n): q = PART.get(n, 'forearm'); m = MATS[mt.get(q, 'PETG-HF')]; return m['wet']*m['z' if q == 'mount' else 'xy']      # damp plastic; the mount is judged across its layers, the weak way
+PART = dict(axle_flats_in_mount='mount', swing_stop_on_tongue='mount', tongue_root_bending='mount', swing_band_arm='mount', swing_stop_on_plates='upper', elbow_axle_on_plates='upper')
+def limit(n):
+    if 'crank' in n: return ALU
+    q = PART.get(n, 'forearm'); m = MATS[mt.get(q, 'PETG-HF')]; return m['wet']*m['z' if q == 'mount' else 'xy']      # damp plastic; the mount is judged across its layers, the weak way
 bad = [n for n, v in s.items() if limit(n)/v < 1.5]
 for n, v in s.items(): print(f"  {n}: {v:.1f} of {limit(n):.0f} MPa, safety {limit(n)/v:.1f}{'   <-- WEAK' if n in bad else ''}")
 sys.exit(bool(bad))

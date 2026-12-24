@@ -33,9 +33,9 @@ def solve(part, D, loads, mat, h=3.5, m=None):
         for dofs in (B.nodal_dofs[i::3], B.edge_dofs[i::3]) if B.edge_dofs is not None else (B.nodal_dofs[i::3],): comp[dofs.ravel()] = i
     if part == 'forearm':
         fix = bore(X, Eb, 4.6) | bore(X, Eb, 8.05); fix |= (abs(X[0]-TIP[0]) < 5) & (X[2] > Eb[1]+5.6) & (comp == 2); fx = D.get('foot_x', 0); on = (X[2] < 66) & (abs(X[0]-fx) < 11.5); o = np.array([Eb[0], 0, Eb[1]])
-    elif part == 'upper': fix = bore(X, S, 4.1) | bore(X, (0, S[1]-16), 4.1); on = bore(X, Eb, 4.1); o = np.array([Eb[0], 0, Eb[1]])
+    elif part == 'upper': fix = (bore(X, S, 6) | bore(X, S, 9.55) if D.get('biceps') else bore(X, S, 4.1)) | bore(X, (0, S[1]-16), 4.1); on = bore(X, Eb, 4.1); o = np.array([Eb[0], 0, Eb[1]])
     else:
-        c, r = np.array(D['body']['c']), np.array(D['body']['r'])+4; q = (((X.T-c)/r)**2).sum(1); fix = (q < 1.02) & (X[1] > 12); on = bore(X, S, 4.6) | bore(X, S, 8.05); o = np.array([S[0], 0, S[1]])
+        c, r = np.array(D['body']['c']), np.array(D['body']['r'])+4; q = (((X.T-c)/r)**2).sum(1); fix = (q < 1.02) & (X[1] > 12); on = bore(X, S, 5.05) if D.get('biceps') else bore(X, S, 4.6) | bore(X, S, 8.05); o = np.array([S[0], 0, S[1]])
     I = np.flatnonzero(~fix); N = [np.flatnonzero(on & (comp == i)) for i in range(3)]; c = X[:, N[0]].mean(1); r = (X[:, N[0]].T-c); J = (r**2).sum()*np.eye(3)-r.T@r; out = []; fs = []
     for F, M in loads:
         F, M = np.array(F, float), np.array(M, float)-np.cross(c-o, F); w = np.linalg.solve(J, M); f = np.zeros(X.shape[1])
