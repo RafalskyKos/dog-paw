@@ -56,20 +56,20 @@ def prosthesis_xml(D, q, stl, show=False):
     b, s = D['band'], D['swing']; free = lambda l, F0, k: max(l-F0/(k*1000), .002)
     bi = D.get('biceps'); A = m(bi) if bi else A; eb = free(d(A, tip), b['F0']*q['band'], b['k']*q['band']); es = free(d(L, F), s['F0']*q['sw'], s['k']*q['sw'])
     lo, hi = D['stop']; y = D['cant']; fx = D.get('foot_x', 0); w = D.get('foot_w', 28)/2-3; K = D.get('foot3d', dict(kz=D['foot_k']*1000, kx=D['foot_k']*700., ky=D['foot_k']*2500.)); fk = q['foot']
-    V = vest_stiffness(D); kv = q['vest']
+    V = vest_stiffness(D); I = D.get('ideal', {}); kv = q['vest']*I.get('vest', 1.)      # ideal: only for asking what limits the dog (bench/fresh.py), never in a real design
     O = m((fx, 30-D.get('longer', 0)), y)                                                                    # foot frame
     pts = [p for a, c in zip(D['sole'], D['sole'][1:]+D['sole'][:1]) for p in (a, ((a[0]+c[0])/2, (a[1]+c[1])/2)) if p[1] < 40]
     sole = ''.join(f'<geom name="sole{i}_{j}" type="sphere" size=".004" pos="{v(m((p[0]*(1-.004*1000/45), max(p[1], 0)+4-(0 if p[1] < 20 else 3)-D.get('longer', 0)), y+j*w)-O+np.array([0, 0, q["short"]/1000]))}" mass="0" contype="4" conaffinity="2" priority="1" friction="{q["mu"]*D.get("grip", 1.)} .003 .0001" solref="0.013 1" condim="3" rgba=".2 .2 .25 1"/>' for i, p in enumerate(pts) for j in (-1, 1))
     ms = lambda n: f'<geom type="mesh" mesh="{n}" contype="0" conaffinity="0" group="2" mass="0" rgba="{dict(foot=".15 .15 .2 1", vest_shell=".25 .45 .55 1").get(n, "1 .55 .1 1")}"/>'
     mesh = lambda n, o: '' if not show else ms(n).replace('type=', f'pos="{v(-o)}" type=', 1)
-    sc = q['m']; sj = 'solreflimit="0.004 1"'; off = np.array([0, .094, 0])               # stl frame has y=0 at the mechanism plane
+    sc = q['m']*I.get('mass', 1.); sj = 'solreflimit="0.004 1"'; off = np.array([0, .094, 0])               # stl frame has y=0 at the mechanism plane
     MO = C0*[1, 1, 1]                                                                      # vest springs act about the chest centre
     ax = lambda n, a, k, kd, r: f'<joint name="v{n}" type="{"slide" if n in "xyz" else "hinge"}" axis="{a}" stiffness="{k*kv:.4g}" damping="{kd:.3g}" limited="true" range="-{r} {r}" solreflimit="0.01 1"/>'
     mv = .45; cr = lambda k, mm: 2*.35*math.sqrt(k*kv*mm)
     vest = ''.join(ax(n, a, k, cr(k, mv), .025) for n, a, k in zip('xyz', ('1 0 0', '0 1 0', '0 0 1'), V['k']))+''.join(ax(n, a, k, cr(k, .004), 25) for n, a, k in zip('rpw', ('1 0 0', '0 1 0', '0 0 1'), V['kr']))
-    parts = f'<geom type="box" size=".05 .03 .02" pos="{v(np.array([-.05, .05, .24])+np.array([0,-.094,0])-MO)}" mass="{(.235 if "vest_mass" not in D else D["vest_mass"])*sc}" contype="0" conaffinity="0" group="3"/>'
+    parts = f'<geom type="box" size=".05 .03 .02" pos="{v(np.array([-.05, .05, .24])+np.array([0,-.094,0])-MO)}" mass="{(.235 if "vest_mass" not in D else D["vest_mass"])*q["m"]*I.get("vest_mass", 1.)}" contype="0" conaffinity="0" group="3"/>'
     asset = ''.join(f'<mesh name="{n}" file="{stl}/{n}.stl" scale=".001 .001 .001"/>' for n in ('mount', 'upper', 'forearm', 'foot', 'vest_shell')) if show else ''
-    fz = f'<joint name="fz" type="slide" axis="0 0 1" stiffness="{K["kz"]*fk}" damping="{2*.2*math.sqrt(K["kz"]*fk*.35):.3g}" limited="true" range="-.001 {D.get("foot_travel", 13)/1000}" solreflimit="0.004 1"/>'
+    fz = f'<joint name="fz" type="slide" axis="0 0 1" stiffness="{K["kz"]*fk}" damping="{2*.2*I.get("foot_loss", 1.)*math.sqrt(K["kz"]*fk*.35):.3g}" limited="true" range="-.001 {D.get("foot_travel", 13)/1000}" solreflimit="0.004 1"/>'
     fx_ = f'<joint name="fx" type="slide" axis="1 0 0" stiffness="{K["kx"]*fk}" damping="{2*.2*math.sqrt(K["kx"]*fk*.35):.3g}" limited="true" range="-.015 .015" solreflimit="0.004 1"/>'
     bump = lambda a, c, r, o: f'<geom type="capsule" size="{r}" fromto="{v(a-o)} {v(c-o)}" mass="0" contype="4" conaffinity="3" group="3" friction=".3" solref="0.005 1"/>'
     ya, ro = np.radians(D.get('arc', [0, 0])); axs = np.array([-math.sin(ya)*math.cos(ro), math.cos(ya)*math.cos(ro), math.sin(ro)])      # tilted shoulder axle: the foot swings along an arc
