@@ -34,7 +34,7 @@ def _inertial0(D, stl, n, o, scale=1.):
 _vs = {}
 def vest_stiffness(D):
     """how firmly the vest holds the leg: from the pad and strap model, in series with loose skin over the ribs"""
-    key = json.dumps([D['vest'], D['body']])
+    key = json.dumps([D['vest'], D['body'], D.get('foot_x', 0), D['cant']])
     if key not in _vs:
         import sys; sys.path.insert(0, str(R/'cad')); from pressure import solve
         K = solve(D, D['vest'], (0, 0, 60), (D.get('foot_x', 0), D['cant'], 0), full=True); C = np.linalg.inv(K); c = 1/np.diag(C)      # free, not blocked, stiffness of each direction
