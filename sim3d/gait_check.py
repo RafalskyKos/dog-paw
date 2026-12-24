@@ -22,7 +22,7 @@ if __name__ == '__main__':
     walk = [np.array([P, .64, .64, h, .5, 0, -.02, .02, 0, .02, 0, 0, 0, .5]) for P in (.5, .62, .75) for h in (.0, .25, .5, .75)]      # ordinary walks, slow and quick, any order of front and hind
     bound = [np.array([P, .64, .64, h, 0, 0, -.02, .04, 0, .04, 0, 0, 0, f]) for P in (.45, .55) for h in (.25, .5) for f in (.05, .5)]
     VAR = [(n, {**D, **c}, ('FL', 'HL', 'HR')) for n, c in json.loads(Path(opt('-v', '')).read_text()).items()] if '-v' in a else None; found = [np.array(q[1]) for q in json.loads((R/'sim3d/found_gaits.json').read_text())] if (R/'sim3d/found_gaits.json').exists() else []; lib += found
-    C = [(n, d, l, mode) for n, d, l in (VAR or ('sound', None, L4), ('three legs', None, ('FL', 'HL', 'HR')), (a[1], D, ('FL', 'HL', 'HR'))) for mode in ('free', 'turn')]
+    C = [(n, d, l, mode) for n, d, l in (VAR or (('sound', None, L4), ('three legs', None, ('FL', 'HL', 'HR')), (a[1], D, ('FL', 'HL', 'HR')))) for mode in ('free', 'turn')]
     with ProcessPoolExecutor(opt('-w', 9)) as ex:
         def many(J, W=WAYS, T=4.): r = list(ex.map(one, [(c[1], c[2], x, w, T) for c, x in J for w in W], chunksize=2)); n = len(W); return [r[n*i:n*i+n] for i in range(len(J))]
         f = lambda r: float(np.mean([q[0] for q in r])); st = [(c, held(x, c[3])) for c in C for x in walk+bound+lib]; r0 = many(st); runs = []
