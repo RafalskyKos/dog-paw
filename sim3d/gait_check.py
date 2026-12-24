@@ -12,9 +12,12 @@ def terms(m, P, legs):
 def one(a):
     D, legs, x, (q, v, sp), T = a; k = args(x); k['period'] *= sp
     if len(legs) == 4: k['phase']['FR'] = x[13] % 1; k['home']['FR'] = (x[5], -x[6])
-    m = metrics(rollout(D, q, legs=legs, T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), **k), T*.5)
+    ro = rollout(D, q, legs=legs, T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), **k); m = metrics(ro, T*.5)
     if m.get('fell') is not None or 'FL' not in m: return 20.-m.get('fell', 0), None
-    m['v_ref'] = v; t = terms(m, k['period'], legs); return sum(t.values()), {**t, 'bob_mm': m['bob'], 'fl': m['FL']['peak'], 'E': 1+t['energy']/.6}
+    m['v_ref'] = v; t = terms(m, k['period'], legs); o = {**t, 'bob_mm': m['bob'], 'fl': m['FL']['peak'], 'E': 1+t['energy']/.6}
+    if D:      # what the prosthesis does: shoulder angle (minus: foot forward), time at its two stops, load, elbow bend, touching the floor while still swinging forward
+        L = ro['log'][int(T*500):]; a = L[:, 25]; w = np.gradient(a)*1000; o.update(sh_front=float(np.percentile(a, 2)), sh_back=float(np.percentile(a, 98)), at_front=float((a < D['stop'][0]+1).mean()), at_back=float((a > D['stop'][1]-1).mean()), p_mean=m['pros']['mean'], p_peak=m['pros']['peak'], p_floor=m['pros']['duty'], fold=m['fold'], scuff=float((L[w < -60, 7] > .03).mean()) if (w < -60).any() else 0.)
+    return sum(t.values()), o
 apart = lambda x: abs((x[4]+.5) % 1-.5)                    # 0: hind paws together, .5: strictly in turn
 def held(x, mode): x = np.clip(x, lo, hi); x[4] = np.clip(x[4], .4, .6) if mode == 'turn' else x[4]; return x
 if __name__ == '__main__':
