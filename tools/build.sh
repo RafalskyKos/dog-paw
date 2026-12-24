@@ -2,7 +2,7 @@
 # Rebuild parts, checks, physics score and pictures of the newest design (or DESIGN=v0.X). Stops on the first failed check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY=$PWD/.venv/bin/python; BL=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
+PY=$PWD/.venv/bin/python; BL=${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}
 V=${DESIGN:-$(basename "$(ls designs/v*.json | sort -V | tail -1)" .json)}; export DESIGN=$V; echo "design $V"
 $PY sim3d/selftest.py & T=$!                              # is the simulated dog believable
 $PY cad/leg.py                                            # writes out/parts/$V, copies the newest to out/

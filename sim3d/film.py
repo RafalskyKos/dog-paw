@@ -5,7 +5,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'bench'), str(R/'sim3d'), str(R/'cad')]
 import bench as B, numpy as np, mujoco
 from PIL import Image, ImageDraw, ImageFont
-FONT = '/System/Library/Fonts/Supplemental/Arial.ttf' if Path('/System/Library/Fonts/Supplemental/Arial.ttf').exists() else None
+FONT = next((f for f in ('/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf') if Path(f).exists()), None)
 fnt = lambda s: ImageFont.truetype(FONT, s) if FONT else ImageFont.load_default(s)
 BAR = (('здоровая передняя', 1, (70, 120, 190)), ('протез', 7, (235, 125, 20)), ('задняя левая', 2, (150, 155, 165)), ('задняя правая', 3, (150, 155, 165)))
 def film(v, name, fps=25, slow=2, dog=0, size=(960, 540)):
