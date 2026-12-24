@@ -18,7 +18,7 @@ if __name__ == '__main__':
         for n in DD:
             for p in PP:
                 o = sorted([(e[i], i) for i, s in enumerate(S) if s[:2] == (n, p)]); first = S[o[0][1]][2]; kind = lambda x: apart(x) > .25; other = next((S[i][2] for _, i in o if kind(S[i][2]) != kind(first)), first)
-                for k, x in enumerate((first, other, S[o[1][1]][2], first)[:opt('-s', 2)]): runs.append([n, p, cma.CMAEvolutionStrategy((x-LOW)/(HIGH-LOW), .08, dict(bounds=[0, 1], popsize=12, seed=k+1+opt('-from', 0), verbose=-9)), (9e9, x)])
+                for k, x in enumerate(((first, other, S[o[1][1]][2], first)*3)[:opt('-s', 2)]): runs.append([n, p, cma.CMAEvolutionStrategy((x-LOW)/(HIGH-LOW), .08, dict(bounds=[0, 1], popsize=12, seed=k+1+opt('-from', 0), verbose=-9)), (9e9, x)])
         for g in range(opt('-g', 16)):
             U = [q[2].ask() for q in runs]; X = [[LOW+np.array(u)*(HIGH-LOW) for u in us] for us in U]; r = many([(q[0], q[1], x) for q, xs in zip(runs, X) for x in xs], W)
             for i, q in enumerate(runs): c = [f(z) for z in r[12*i:12*i+12]]; q[2].tell(U[i], c); j = int(np.argmin(c)); q[3] = min(q[3], (c[j], X[i][j]), key=lambda z: z[0])

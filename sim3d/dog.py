@@ -79,7 +79,7 @@ def prosthesis_xml(D, q, stl, show=False):
       {'' if bi else f'<site name="sA" pos="{v(A-S)}"/>'}<site name="sL" pos="{v(L-S)}"/>
       <body name="fore" pos="{v(E-S)}"><joint name="el" frictionloss="{D.get('joint_friction', 0)}" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{_inertial(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
        <site name="sB" pos="{v(tip-E)}"/>{bump(m((fx*.5+D['E'][0]*.5, 130), y*.5), m((fx, 66), y), .011, E)}
-       <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off+[0, 0, D.get('longer', 0)/1000]), sc)}{mesh('foot', O+off+[0, 0, D.get('longer', 0)/1000])}{sole}</body></body></body></body>'''
+       <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off+[0, 0, D.get('longer', 0)/1000]), sc*I.get('foot_mass', 1.))}{mesh('foot', O+off+[0, 0, D.get('longer', 0)/1000])}{sole}</body></body></body></body>'''
     B = D.get('buffer'); buf = f'<fixed name="buffer" stiffness="{B["k"]}" springlength="{math.radians(lo+B["deg"]):.4f} 9" damping="{B.get("c", .02)}"><joint joint="sh" coef="1"/></fixed>' if B else ''      # rubber block that catches the swinging leg before the hard stop, N m/rad
     Z = D.get('spring'); buf += f'<fixed name="spring" stiffness="{Z["k"]*q["sw"]}" springlength="{math.radians(Z["mid"]):.4f}" damping="{Z.get("c", .02)}"><joint joint="sh" coef="1"/></fixed>' if Z else ''      # rubber bushing with a middle: throws the leg forward from behind, almost no pull when the leg stands under the body. N m/rad
     sw_ = '' if Z else f'''<spatial name="swing" stiffness="{s['k']*1000*q['sw']}" springlength="0 {es:.5f}" damping="1" width=".002"><site site="sL"/><site site="sF"/></spatial>'''
