@@ -7,7 +7,8 @@ if __name__ == '__main__':
     a = sys.argv; opt = lambda n, d: type(d)(a[a.index(n)+1]) if n in a else d; T0 = time.time(); V = json.loads(Path(opt('-v', '')).read_text()) if '-v' in a else None; N = [a[1], *V] if V is not None else a[1:3]; B = design(a[1]); DD = {n: {**B, **V[n]} if V and n in V else design(n) for n in N}; src = a[4] if V is not None else a[3]; [vest_stiffness(D) for D in DD.values()]; p = opt('-p', 'walk'); v = PACE[p]
     G = [(n, np.clip(x, LOW, HIGH)) for n, q, x, _ in json.loads(Path(src).read_text()) if q == p and n in N]; print('starts', {n: sum(g[0] == n for g in G) for n in N}, flush=True)
     W = [(None, v, 1.), (dict(mu=.55, vest=.85), v*1.1, 1.)]+([(dict(bump=opt('-plank', 15.)), v, 1.)] if '-plank' in a else []); NEW = [(None, v, 1.), (dict(mu=.8, short=1.), v*.9, 1.03), (dict(mu=.6, foot=1.1), v*1.05, .97), (dict(mu=.7, short=-1.), v*.95, 1.), (dict(mu=.55, foot=.9), v*1.1, 1.02)]; f = lambda r: float(np.mean([q[0] for q in r]))
-    held_back = lambda z: np.mean([t['at_back'] for _, t in z if t] or [0]) > .3; kind = ['start']*len(G)
+    held_back = lambda z: np.mean([t['p_floor'] for _, t in z if t] or [0]) > .9      # never lifts the leg. Time at the rear stop, used before, went blind when the stop was moved
+    kind = ['start']*len(G)
     if '-each' in a:
         with ProcessPoolExecutor(opt('-w', 10)) as ex: r = list(ex.map(one, [(DD[N[0]], ('FL', 'HL', 'HR'), x, w, 4.) for _, x in G for w in W[:2]]))
         t = ['drags' if held_back(r[2*i:2*i+2]) else 'swings' for i in range(len(G))]; k = opt('-each', 7); I = [i for c in ('drags', 'swings') for i in [j for j, u in enumerate(t) if u == c][:k]]; print('found', {c: t.count(c) for c in ('drags', 'swings')}, flush=True); G = [G[i] for i in I]; kind = [t[i] for i in I]

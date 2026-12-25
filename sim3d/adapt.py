@@ -10,11 +10,13 @@ def gait(i, best=None, sc=.25):
 def energy(m, P):
     """how hard the muscles work, 1 = sound dog at a walk. Kram and Taylor (1990): metabolic power = force held / time the paw is on the ground. What the prosthesis carries is free"""
     return sum(m[n]['mean']/max(m[n]['duty']*P, .05) for n in ('FL', 'HL', 'HR'))*.46      # .46 s: stance of a walking dog, Kano 2016
+BRAKE = 4.7      # a prosthesis that brakes makes the sound legs push. Gottschall and Kram (2003), people walking: pulling forward with .10 body weight saves 47 % of the walking cost, so 4.7 per body weight. By muscle efficiency (.25) and Taylor (1982) it would be 8.5 for this dog; the measured, lower one is used
+def braking(m): return .6*BRAKE*max(-m['pros']['drag'], 0)      # same weight as the energy term
 def args(x): return dict(period=x[0], duty=dict(F=x[1], H=x[2]), phase=dict(FL=0., HL=x[3] % 1, HR=(x[3]+x[4]) % 1), home=dict(FL=(x[5], x[6]), HL=(x[7], x[8]), HR=(x[9], x[10])), )
 def effort(m, P=.45):
     """what the dog avoids: hard landings on the paws it has left, rocking, drifting sideways. Lower is better"""
     if m.get('fell') is not None or 'FL' not in m: return 20.-m.get('fell', 0)
-    return m['FL']['peak']+.7*max(m['HL']['peak'], m['HR']['peak'])+2*m['FL']['mean']+.04*m['roll']+.04*m['pitch']+.006*m['bob']+.002*max(m['drift']-30, 0)+3*max(.9-m['v']/m['v_ref'], 0)+(2 if m['chest'] > .02 else 0)+1.2*max(m['pros']['peak']-.6, 0)+.6*(energy(m, P)-1)+2*max(m['pros']['duty']-.8, 0)+15*max(m['other']-.005, 0)      # last: leaning on an elbow or a hock, which no dog does on the move; energy; dragging the prosthesis instead of lifting it; last: the vest presses on the chest, a dog does not lean on it harder than on a real leg
+    return m['FL']['peak']+.7*max(m['HL']['peak'], m['HR']['peak'])+2*m['FL']['mean']+.04*m['roll']+.04*m['pitch']+.006*m['bob']+.002*max(m['drift']-30, 0)+3*max(.9-m['v']/m['v_ref'], 0)+(2 if m['chest'] > .02 else 0)+1.2*max(m['pros']['peak']-.6, 0)+.6*(energy(m, P)-1)+braking(m)+2*max(m['pros']['duty']-.8, 0)+15*max(m['other']-.005, 0)      # last: leaning on an elbow or a hock, which no dog does on the move; energy; dragging the prosthesis instead of lifting it; last: the vest presses on the chest, a dog does not lean on it harder than on a real leg
 def trial(a):
     D, x, q, v, T = a; z = 0.; r = rollout(D, q, T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), **args(x)); m = metrics(r, T*.5); m['v_ref'] = v; return effort(m, x[0]), m
 def adapt(D, ex, n=(64, 32, 24), v=.6, T=4.4, seed=0, lib=()):

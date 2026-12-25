@@ -8,7 +8,7 @@ lo = np.r_[LO, 0.]; hi = np.r_[HI, 1.]                     # last: when the righ
 def terms(m, P, legs):
     F = [m[n] for n in legs if n[0] == 'F']; H = [m['HL'], m['HR']]; e = sum(m[n]['mean']/max(m[n]['duty']*P, .05) for n in legs)*.46
     return dict(front=max(f['peak'] for f in F), hind=.7*max(h['peak'] for h in H), front_mean=2*max(f['mean'] for f in F), rock=.04*(m['roll']+m['pitch']), bob=.006*m['bob'], drift=.002*max(m['drift']-30, 0), slow=3*max(.9-m['v']/m['v_ref'], 0),
-                chest=2. if m['chest'] > .02 else 0., pros=1.2*max(m['pros']['peak']-.6, 0)+2*max(m['pros']['duty']-.8, 0), energy=.6*(e-1), other=15*max(m['other']-.005, 0))
+                chest=2. if m['chest'] > .02 else 0., pros=1.2*max(m['pros']['peak']-.6, 0)+2*max(m['pros']['duty']-.8, 0), energy=.6*(e-1), brake=braking(m) if 'pros' in m else 0., other=15*max(m['other']-.005, 0))
 def one(a):
     D, legs, x, (q, v, sp), T = a; k = args(x); k['period'] *= sp
     if len(legs) == 4: k['phase']['FR'] = x[13] % 1; k['home']['FR'] = (x[5], -x[6])

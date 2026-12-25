@@ -4,7 +4,7 @@ usage: step_check.py v0.17 gaits.json [-only v0.17] [-h 0,10,20] [-p walk] [-w 1
 from paces import *
 def over(a):
     D, x, h, v = a; k = args(x); drags = one((D, ('FL', 'HL', 'HR'), x, (None, v, 1.), 4.))[1] if h < 0 else None
-    if h < 0: return bool(drags and drags['at_back'] > .3)
+    if h < 0: return bool(drags and drags['p_floor'] > .9)
     def lift(t, b, d): b.bump = h/1000; u = b.com()[0]; b.ref['lift'] = b.cmd['lift'] = .055 if 1. < u < 2.15 else .035      # same for height 0, so that only the plank differs
     T = 2.9/v; ro = rollout(D, dict(bump=h), legs=('FL', 'HL', 'HR'), T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), script=lift, **k); m = metrics(ro, T*.3); fell = m.get('fell') is not None
     return fell, (m['roll']+m['pitch']) if not fell else np.nan, (m['v']/v) if not fell else np.nan, m['pros']['peak'] if not fell else np.nan
