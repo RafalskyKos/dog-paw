@@ -284,3 +284,10 @@ Weights of solid parts from the drawing, strength from the 3D check under the lo
 ### v0.19, first walking test and the plan for the second (written before running it)
 Walk .9 m/s, 12 dogs per leg: practised 4.13 ± .07 (v0.17) and 3.97 ± .08 (v0.19), difference .16 ± .11; unseen 4.19 and 4.05, difference .14 ± .14. No falls. **Not proven.** Dogs that drag the leg: 4 of 12 and 3 of 12, so the earlier impression that a light leg is never dragged was luck.
 Adding dogs until the result pleases would be cheating. One more precise test instead (`sim3d/paired.py`): all 24 gaits found above are practised further with both legs, same start and random numbers, so the luck of the gait cancels. Decided in advance: the "easier to walk" claim needs more than two errors for the unseen conditions of this test; whatever it shows, it is not repeated for the same purpose.
+
+### v0.19, second walking test: not easier. Not accepted
+24 gaits practised further with both legs in pairs. Practised conditions: v0.19 easier by .037 ± .031 (1.2 errors); unseen: harder by .19 ± .31 (falls weigh 20, so this is mostly falls). Falls 1 and 3 of 120, too few to tell apart. Dogs that drag the leg: 7 and 7 of 24.
+- The .16 of the first test was mostly luck of the gait. A fifth less weight in the moving parts does not make walking measurably easier in this simulation. v0.17 stays the current version; the lighter foot and forearm stay in the drawing as options.
+- The earlier "half the weight helps by .31" came from the unpaired method and also halved the vest; it should not be quoted as an expected gain until repeated in pairs.
+- `sim3d/paired.py` is from now on the way to compare two legs.
+- Next question: 7 of 24 dogs hold the leg against the rear stop and drag it all the time. Does a stronger forward swing band prevent it, and what does it cost the others?
