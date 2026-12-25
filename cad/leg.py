@@ -126,13 +126,13 @@ def upper():
     u = u.cut(cyl(E, 4.1, -20, 20)).cut(cyl(L, 2.1, -20, 20))
     room = poly([(E[0]-16.6, E[1]), (E[0]+11.6, E[1]), (X+14, 74), (X-14, 74)], -9.8, 9.8)      # clearance for the folded forearm
     for d in range(66, int(P['flex_max'])+4, 4): u = u.cut(rot(room, E, -d))
-    inner = forearm()
+    inner = forearm(False)
     for d in [*range(68, int(P['flex_max'])+3, 4), P['flex_max']]: u = u.cut(rot(inner, E, -d))
     for d in range(0, 13, 4): u = u.cut(rot(cyl(TIP, 3.2, -20, 20), E, -d))
     if B: u = u.union(cyl(c, br, -10.5, 10.5))
     return u.cut(cyl((0, S[1]-16), 4.1, -20, 20))
 
-def forearm():
+def forearm(core=True):
     BEND = P.get('bend', 32); ex, ez = E; zb = 42+P["spacer"]
     f = cyl(E, 15.5, -9.5, 9.5).union(cyl(TIP, 6.5, -9.5, 9.5)).union(box(TIP[0], ex, -9.5, 9.5, ez-7, ez+7))
     f = f.union(poly([(TIP[0]-4, ez-5.5), (ex, ez-5.5), (ex-6, ez-42)], -9.5, 9.5))
@@ -140,7 +140,13 @@ def forearm():
     yz = polyx([(-9.5, ez), (9.5, ez), (9.5, ez-BEND), (C+9.5, 92), (C+9.5, 74), (C-9.5, 74), (C-9.5, 88), (-9.5, ez-BEND-8)], -70, 70)
     f = f.union(xz.intersect(yz))
     f = f.union(box(X-11, X+11, C-8, C+8, zb, 76))
-    if not P.get('solid_fore'): f = f.cut(poly([(ex, ez-29), (ex+7, ez-29), (X+3, 92), (X-4, 92)], -70, 70))
+    if core and P.get('fore_core'):                                           # printed with thick walls and sparse filling: here the filling is an empty core, a little smaller to pay for its weight
+        t, z0, z1 = P['fore_core']; ty = 1.35*t; e = lambda z, a, b: a+(b-a)*(ez-z)/(ez-74)
+        cx = poly([(e(z1, ex-16, X-13)+t, z1), (e(z1, ex+11, X+13)-t, z1), (e(z0, ex+11, X+13)-t, z0), (e(z0, ex-16, X-13)+t, z0)], -70, 70)
+        cy = polyx([(-9.5+ty, z1), (9.5-ty, z1), (9.5-ty, ez-BEND-2), (C+9.5-ty, 90), (C+9.5-ty, z0), (C-9.5+ty, z0), (C-9.5+ty, 90), (-9.5+ty, ez-BEND-6)], -70, 70); f = f.cut(cx.intersect(cy))
+    if P.get('fore_slot'):                                                    # window along the middle of the forearm, where bending loads it least
+        w, a0, a1 = P['fore_slot']; n = math.dist(E, (X, 74)); ux, uz = (X-ex)/n, (74-ez)/n; f = f.cut(hull([((ex+a*ux, ez+a*uz), w/2) for a in (a0, a1)], -90, 90))
+    elif not P.get('solid_fore'): f = f.cut(poly([(ex, ez-29), (ex+7, ez-29), (X+3, 92), (X-4, 92)], -70, 70))
     if P.get("flange"):                                                       # wide rear flange: the plates never reach it, so the leg gets stiffer but not thicker
         w, e0, e1 = P["flange"]; n = math.dist(E, (X, 74)); ux, uz = (X-ex)/n, (74-ez)/n; q = lambda a, o: (ex+a*ux+o*uz, ez+a*uz-o*ux)      # a: along the forearm, o: behind its axis
         f = f.union(poly([q(e0, 14.5), q(e0, 11), q(e0+18, 6), q(e1, 6), q(e1+14, 13)], -w, w))
@@ -157,6 +163,9 @@ def foot():
     for x0, x1, z0, z1 in P.get("slots", []):                                 # zig-zag spring
         q = (z1-z0)/2; f = f.cut(hull([((x0+q, (z0+z1)/2), q), ((x1-q, (z0+z1)/2), q)], 0, 90))
     for x, z, q in P.get("holes", []): f = f.cut(cyl((x, z), q, 0, 90))
+    if P.get('foot_wall'):                                                    # the plastic beside the socket carries nothing: leave a wall, slope the rest down to the full width of the spring
+        t = 8.2+P['foot_wall']; z = 46
+        for g in (-1, 1): f = f.cut(polyx([(C+g*t, 90), (C+g*t, z+(FW-t)), (C+g*(FW+.1), z), (C+g*(FW+.1), 90)], -90, 90))
     return f.translate((X, 0, -P.get('longer', 0)))
 def spacer(): return box(X-10.8, X+10.8, C-7.8, C+7.8, 42-P.get('longer', 0), 42+P["spacer"])      # longer: leg length is set by this block, mm
 
@@ -187,6 +196,7 @@ if __name__ == "__main__":
         rep["parts"][n] = dict(solids=len(so), valid=all(x.isValid() for x in so), size=[round(bb.xlen), round(bb.ylen), round(bb.zlen)], solid_g=round(g), est_print_g=round(g*FILL[n]))
         if len(so) != 1 or not rep["parts"][n]["valid"]: bad.append(n)
         cq.exporters.export(w, str(OUTD/f"stl/{n}.stl"), tolerance=.05, angularTolerance=.15); cq.exporters.export(w, str(OUTD/f"step/{n}.step"))
+    if P.get('fore_core'): (OUTD/'print').mkdir(exist_ok=True); cq.exporters.export(forearm(False), str(OUTD/'print/forearm.stl'), tolerance=.05, angularTolerance=.15)      # for the printer: solid outline, walls and filling are set in the slicer
     hw = hardware()
     for n, w in hw.items(): cq.exporters.export(w, str(OUTD/f"stl/hw_{n}.stl"), tolerance=.05)
     vol = lambda a, b: round(sum(x.Volume() for x in a.intersect(b).solids().vals()), 1)

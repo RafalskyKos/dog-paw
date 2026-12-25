@@ -273,3 +273,10 @@
 - С v0.17 четыре собаки из 14 волочат протез вместо шага; с облегчёнными лапами — ни одна из 22.
 - Половинный вес — вопрос модели, а не готовая деталь. Настоящая цель: снять сколько можно, сохранив упругость и запас прочности.
 - **Дальше:** лёгкая форма стопы (`cad/foot_shape.py`). У неё 127 г из 283, она дальше всех от плеча, а 13,8 мм пластика по бокам гнезда ничего не несут. Затем предплечье (104 г).
+
+## Lighter foot and forearm (candidate v0.19, not accepted yet)
+Weights of solid parts from the drawing, strength from the 3D check under the loads recorded for v0.17.
+- Foot 127 → 93 g at the same width (44 mm) and the same spring (13.9 against 14.1 N/mm): thinner zig-zag plus sloped pockets beside the socket, where the plastic carried nothing. Narrowing to 32 mm would save almost nothing more, so the grip width stays.
+- Forearm, window along the middle: 104 → 85 g, but safety fell from 4.6 to 1.9 (single load) and from 2.5 to 1.5 (a million steps). Rejected.
+- Forearm, walls about 3.6 mm (4.9 mm at the sides) and sparse filling, rear flange 11 instead of 14 mm: 104 → 84 g, safety 3.2 and 2.1. Chosen. The filling is drawn as an empty core, a little smaller to pay for its weight, and is not counted as strength; `out/parts/v0.19/print/forearm.stl` is the outline for the slicer.
+- Rule for accepting: walking easier than with v0.17 by more than two errors, trot not worse, no more falls, no weaker parts.
