@@ -12,7 +12,9 @@ def terms(m, P, legs):
 def one(a):
     D, legs, x, (q, v, sp), T = a; k = args(x); k['period'] *= sp
     if len(legs) == 4: k['phase']['FR'] = x[13] % 1; k['home']['FR'] = (x[5], -x[6])
-    ro = rollout(D, q, legs=legs, T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), **k); m = metrics(ro, T*.5)
+    h = (q or {}).get('bump', 0); t0 = max(1.15/v-.1, .3) if h else T*.5                   # a plank at 1.6 m: judge from just before the front paws reach it
+    def lift(t, b, d): b.bump = h/1000; u = b.com()[0]; b.ref['lift'] = b.cmd['lift'] = .055 if 1. < u < 2.15 else .035      # the dog sees the plank and lifts its own paws; the prosthesis knows nothing
+    ro = rollout(D, q, legs=legs, T=T, v=v, ref=dict(roll=float(x[12])), dz=float(x[11]), script=lift if h else None, **k); m = metrics(ro, t0)
     if m.get('fell') is not None or 'FL' not in m: return 20.-m.get('fell', 0), None
     m['v_ref'] = v; t = terms(m, k['period'], legs); o = {**t, 'bob_mm': m['bob'], 'fl': m['FL']['peak'], 'E': 1+t['energy']/.6}
     if D:      # what the prosthesis does: shoulder angle (minus: foot forward), time at its two stops, load, elbow bend, touching the floor while still swinging forward
