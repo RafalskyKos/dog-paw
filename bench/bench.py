@@ -1,18 +1,19 @@
-"""BENCHMARK v5. Fixed on 2026-12-24.
+"""BENCHMARK v6. Fixed on 2026-12-25.
+v6 against v5: same scenes, limits and weights. (1) A prosthesis that brakes costs the sound legs energy (adapt.braking), in learning and in the group "energy"; v5 let a dragged foot go free. (2) Dogs learn by adapt.learn_wide: v5 dogs had too little practice and luck chose the walk. (3) Five dogs instead of three. Scores of v5 and v6 must not be compared.
 v5 against v4: same scenes, limits and weights; the learning dog always practises both families of walks (front leg and prosthesis taking turns, or landing together), because v4 left that to luck and it moved the score by up to 4 points. Larger library of starting walks.
 v4 against v3: muscle energy, realistic stride, longer learning.
 v3 against v2: (1) the simulated dog now steps to stay balanced when standing and keeps its body over its paws; (2) new group "natural": the prosthesis must not carry more than a real front leg does. v2 did not notice that a leg took 1.15 body weights at every step while the sound leg hung idle; the learning dog now also avoids that.
 v2: The same tests and the same scoring for every design, three dogs that learned to walk on their own.
 v1 judged one dog: its score moved by 4 points either way depending on the walk that dog happened to learn. Scenes, limits and weights are those of v1.
 Never edit scenes, limits or weights to make a design look better: a change means a new version (bench v3) and all designs run again.
-usage: bench.py none|v0.X ... [-w workers] [-seed N]"""
+usage: bench.py none|v0.X ... [-w workers] [-seed N] [-smoke]   -smoke: hardly any practice, only to see that it runs; writes to out/"""
 import json, math, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 5
+VERSION = 6; DOGS = 5
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f
@@ -59,7 +60,7 @@ def scene(a):
     def s(t, b, d):
         if t == 0: b.z0 = b.com()[2]+x[11]; b.mu0 = 1
         if f: f(t, b, d)
-    r = rollout(D, q, T=T, v=v, script=s, ref=dict(roll=float(x[12]), **({'low': 1} if low else {})), dz=float(x[11]), learn=0. if nov else .35, **g); t0 = dict(stand=1.5, lie=.3, hop=.0).get(kind, 2.4); m = metrics(r, t0); m.update(kind=kind, name=name, v_ref=v); 'FL' in m and m.update(energy=float(ad.energy(m, g['period']))); L = r['log']; F = smooth(L[:, 1:42])
+    r = rollout(D, q, T=T, v=v, script=s, ref=dict(roll=float(x[12]), **({'low': 1} if low else {})), dz=float(x[11]), learn=0. if nov else .35, **g); t0 = dict(stand=1.5, lie=.3, hop=.0).get(kind, 2.4); m = metrics(r, t0); m.update(kind=kind, name=name, v_ref=v); 'FL' in m and m.update(energy=float(ad.energy(m, g['period'])+ad.braking(m)/.6)); L = r['log']; F = smooth(L[:, 1:42])
     if kind in ('turn', 'shove', 'bump'): m['drift'] = 0.
     if D and len(L) > 50:
         s = L[:, 0] >= t0; f_ = F[s]; ton = f_[:, 35:41]; pk = int(np.argmax(np.abs(f_[:, 29:32]).sum(1))) if len(f_) else 0
@@ -102,13 +103,13 @@ def strength(D, L):
         mat = mats[mt.get(part, 'PETG-HF')]; ld = [(w[:3], np.array(w[3:])*1000) for w in (L[key]['once'], L[key]['million'])]; o, _ = fe3d.solve(part, D, ld, mat, 4.); out[part] = dict(once=round(fe3d.safety(o[0], mat), 2), million=round(fe3d.safety(o[1], mat, True), 2), MPa=round(o[0]['along'], 1), at=o[0]['at'], bends_mm=round(max(o[0]['moves_mm']), 1))
     return out
 if __name__ == '__main__':
-    a = sys.argv[1:]; w = int(a[a.index('-w')+1]) if '-w' in a else 8; names = [x for x in a if x == 'none' or x.startswith('v')]; seed = int(a[a.index('-seed')+1]) if '-seed' in a else 0; A = R/f'bench/results_v{VERSION}'; F = R/f'bench/results_v{VERSION}{"_s%d" % seed if seed else ""}'; F.mkdir(exist_ok=True); LIB = json.loads((R/'bench/gaits.json').read_text()); DOGS = 3
+    a = sys.argv[1:]; w = int(a[a.index('-w')+1]) if '-w' in a else 8; G1, G2, DOGS = (1, 1, 1) if '-smoke' in a else (8, 16, DOGS); names = [x for x in a if x == 'none' or x.startswith('v')]; seed = int(a[a.index('-seed')+1]) if '-seed' in a else 0; A = R/f'bench/results_v{VERSION}'; F = R/f'bench/results_v{VERSION}{"_s%d" % seed if seed else ""}'; F = R/'out/bench_smoke' if '-smoke' in a else F; A = F if '-smoke' in a else A; F.mkdir(exist_ok=True); names or sys.exit(__doc__)
     with ProcessPoolExecutor(w) as ex:
         for n in names:
             t = time.time(); D = None if n == 'none' else design(n); bs = json.loads((A/'none.json').read_text()) if n != 'none' else None; D and vest_stiffness(D)
-            with ThreadPoolExecutor(DOGS) as th: G = list(th.map(lambda k: ad.learn(D, ex, LIB, seed*10+k), range(DOGS)))
+            G = ad.learn_wide([(D, seed*10+k) for k in range(DOGS)], ex, g1=G1, g2=G2)
             xs = [g[0] for g in G]; J = [(D, xs[k], bs['gaits'][k] if bs else xs[k], s) for k in range(DOGS) for s in scenes(seed*1000+k*200)]; M = list(ex.map(scene, J)); each = [M[i*len(M)//DOGS:(i+1)*len(M)//DOGS] for i in range(DOGS)]
             if D is None: r = dict(gaits=[list(map(float, x)) for x in xs], base=base_raw(M)); r['score'] = score(M, None, r['base']); b = r['base']; extra = ()
             else: L = worst_loads(M, 0); r = dict(gaits=[list(map(float, x)) for x in xs], loads=L); b = bs['base']; extra = (strength(D, L), json.loads((R/D['parts']/'geometry_report.json').read_text())['total_est_print_g']); r['score'] = score(M, D, b, *extra)
             r['dogs'] = [score(m, D, b, *extra)['total'] for m in each]; r['effort'] = [g[1] for g in G]; r['runs'] = [{k: v for k, v in m.items() if not k.startswith('w_')} for m in M]
-            (F/f'{n}.json').write_text(json.dumps(r, indent=None, default=float)); s = r['score']; print(f'{n}: TOTAL {s["total"]}  three dogs {r["dogs"]}  ({time.time()-t:.0f}s)', s['groups']); print('   ', s['raw'], flush=True)
+            (F/f'{n}.json').write_text(json.dumps(r, indent=None, default=float)); s = r['score']; print(f'{n}: TOTAL {s["total"]} dogs {r["dogs"]}  ({time.time()-t:.0f}s)', s['groups']); print('   ', s['raw'], flush=True)

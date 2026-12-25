@@ -337,3 +337,13 @@ Result: lifting the foot does not make walking easier. 12 pairs per pace, 60 tri
 | lets go at once | .01 ± .05 | −.19 ± .07 | −.31 ± .06 | −.43 ± .10 |
 Scuffing did fall (calm .21 → .11 and .07; walk .39 → .27 and .06), braking barely changed at the calm walk (.09 in all three) and little at the ordinary one (.16 → .13, .14). The foot that lets go early takes less weight (p_mean .23 → .17 at walk) and the peak on the sound front leg rises 1.18 → 1.37: the touching foot is still carrying. By the rule no lifting mechanism is built; closed for level floor. Limits: all dogs started from gaits learned with v0.17 and had 8 rounds to adapt; the floor is flat, so catching on rugs, grass and steps is not answered here (planks were only an indication).
 Pattern: a stronger elbow, a stronger swing band, other stops, a shorter leg, less weight and a lifted foot all failed to beat v0.17 in walking. Next is not another variant but the yardstick: the benchmark still scores by the old effort. New version with braking, the calm and the ordinary walk, then crouching and lying, which walking tests do not see.
+### Lying down and getting up
+72 attempts per leg (3 dogs, two sets, down in 1.0–1.6 s), with free joints and with stiff ones (friction .5, dirt and hair). Fell or did not get up:
+| | free | stiff | load on the leg while going down (body weights) |
+|---|---|---|---|
+| v0.13 | 6 | 6 | .39 |
+| v0.17 | 3 | 6 | .40 |
+| v0.19 | 3 | 6 | .40 |
+All three let the dog lie down and get up in 66–69 of 72; these differences are too small to rank them. The three failures of v0.17 are falls to the side in three different attempts. Resting weight on the leg .06 of the body. v0.17 and v0.19 were started from the walks of v0.17, v0.13 from its own; the first row of the first run mixed v0.13 with a part of v0.17 and was thrown away.
+### Benchmark v6
+Fixed before any score was seen: v5 scenes, limits and weights; braking costs energy; longer learning over all families of walks; five dogs. Two sets for none, v0.13, v0.17, v0.19. Rule: a version leads only if it is ahead on both sets by more than the spread between its dogs; falls are read separately.
