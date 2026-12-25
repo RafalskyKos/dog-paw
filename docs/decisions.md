@@ -280,3 +280,7 @@ Weights of solid parts from the drawing, strength from the 3D check under the lo
 - Forearm, window along the middle: 104 → 85 g, but safety fell from 4.6 to 1.9 (single load) and from 2.5 to 1.5 (a million steps). Rejected.
 - Forearm, walls about 3.6 mm (4.9 mm at the sides) and sparse filling, rear flange 11 instead of 14 mm: 104 → 84 g, safety 3.2 and 2.1. Chosen. The filling is drawn as an empty core, a little smaller to pay for its weight, and is not counted as strength; `out/parts/v0.19/print/forearm.stl` is the outline for the slicer.
 - Rule for accepting: walking easier than with v0.17 by more than two errors, trot not worse, no more falls, no weaker parts.
+
+### v0.19, first walking test and the plan for the second (written before running it)
+Walk .9 m/s, 12 dogs per leg: practised 4.13 ± .07 (v0.17) and 3.97 ± .08 (v0.19), difference .16 ± .11; unseen 4.19 and 4.05, difference .14 ± .14. No falls. **Not proven.** Dogs that drag the leg: 4 of 12 and 3 of 12, so the earlier impression that a light leg is never dragged was luck.
+Adding dogs until the result pleases would be cheating. One more precise test instead (`sim3d/paired.py`): all 24 gaits found above are practised further with both legs, same start and random numbers, so the luck of the gait cancels. Decided in advance: the "easier to walk" claim needs more than two errors for the unseen conditions of this test; whatever it shows, it is not repeated for the same purpose.
