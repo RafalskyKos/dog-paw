@@ -307,3 +307,8 @@ Plan, written before the run: 12 new dogs learn with v0.17 from the same starts 
 Result: with braking counted 1 of 12 new dogs drags the leg (4 of 12 before, same starts), no falls in 36. By the rule above dragging was mostly a fault of the simulation. Twelve dogs are few: 4 and 1 could still differ by chance, so the share is watched in every later test. Two more dogs keep the foot down 70 % of the time.
 **The leg itself looks weaker now.** v0.17 at .9 m/s: 4.46 ± .07 in unseen conditions. Dogs without a prosthesis scored 4.61 ± .04 earlier (no prosthesis, so braking does not change them, but other starts and fewer dogs). The gain would fall from about .4 to about .15, on the edge of proof.
 Plan, written before the run: 12 dogs without a prosthesis from the same starts at .9 m/s; then 12 without and 12 with v0.17 at a calm .45 m/s. The leg "helps" at a pace only if the difference is more than two errors.
+Result: **the leg helps at both paces, proven with braking counted.** 12 dogs each, same starts, no falls in 36 runs per group. Unseen conditions / practised:
+- calm .45 m/s: none 3.87 ± .06 / 3.78 ± .04, v0.17 3.21 ± .04 / 3.14 ± .04. Easier by .66 ± .07. Peak load on the only sound front leg 1.51 → .87 body weight. No dog drags the leg.
+- walk .9 m/s: none 4.83 ± .06 / 4.57 ± .03, v0.17 4.46 ± .07 / 4.31 ± .07. Easier by .37 ± .09. Peak load on the sound front leg 1.55 → 1.20.
+The older 4.61 for "none" came from fewer dogs with other starts; the worry above came from comparing across runs. Compare only within the same starts.
+Next: v0.13 and v0.19 from the same starts at both paces, so that every main version has a number under the new rules.
