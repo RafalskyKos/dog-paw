@@ -291,3 +291,4 @@ Adding dogs until the result pleases would be cheating. One more precise test in
 - The earlier "half the weight helps by .31" came from the unpaired method and also halved the vest; it should not be quoted as an expected gain until repeated in pairs.
 - `sim3d/paired.py` is from now on the way to compare two legs.
 - Next question: 7 of 24 dogs hold the leg against the rear stop and drag it all the time. Does a stronger forward swing band prevent it, and what does it cost the others?
+Plan, written before the run: forward swing band of v0.17 made 1.5 and 2.2 times stronger (pull and stiffness together), started from 7 gaits that drag the leg and 7 that do not. The stronger band is worth a design change only if at most 2 of the 7 dragging dogs still drag, and the dogs that did swing do not get worse by more than two errors and do not start dragging.
