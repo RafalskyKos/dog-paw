@@ -7,7 +7,7 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
     b.ref.update(v=v, **(ref or {})); z0 = b.com()[2]; b.ref['z'] = b.ref.get('z', z0) if ref and 'z' in ref else z0-.002+dz
     paws = {b.paw[n]: i for i, n in enumerate(legs)}; tr = m.body('trunk').id; pros = {i for i in range(m.ngeom) if 'sole' in (m.geom(i).name or '')}; chest = m.geom('chest').id; mech = {i for i in range(m.ngeom) if m.geom_contype[i] == 4}
     PB = ((0, m.body('fore').id), (6, m.body('upper').id)) if D else (); AQ = [m.joint(x).qposadr[0] for x in ('sh', 'el')] if D else []
-    ghost = D and D.get('ideal', {}).get('clear'); air = False; G_ = sorted(pros)      # ideal: a foot that never touches the floor on its way forward. Only for asking what limits the dog
+    ghost = D and D.get('ideal', {}).get('clear'); air = False; G_ = sorted(pros)      # ideal: a foot that never touches the floor on its way forward. clear: true lets go once the foot is unloaded, 'lift' also as soon as the leg starts forward, loaded or not. Only for asking what limits the dog
     if D and D.get('ideal', {}).get('tuck'):      # ideal: the leg is folded away and held (give a narrow 'stop'), so that it does not touch the floor. If it does touch, the load is counted. What the leg costs just by being carried
         d.qpos[AQ[0]] = math.radians(sum(D['stop'])/2)
     n = int(T/m.opt.timestep); log = np.zeros((n, 43)); floor = {i for i in range(m.ngeom) if m.geom_type[i] == mujoco.mjtGeom.mjGEOM_PLANE or m.geom_bodyid[i] == 0}; f6 = np.zeros(6); bw = b.BW; frames = []; fell = None
@@ -19,7 +19,7 @@ def rollout(D=None, q=None, legs=('FL', 'HL', 'HR'), T=6., v=.6, ref=None, scrip
         if i % 2: log[i] = log[i-1]; continue
         if ghost:
             a_, w_ = math.degrees(d.qpos[AQ[0]]), d.qvel[m.joint('sh').dofadr[0]]; was = air
-            air = (w_ < .2 and a_ > D['stop'][0]+4) if air else (a_ > 8 and log[i-1, 7] < .04 and t > .3)
+            air = (w_ < .2 and a_ > D['stop'][0]+4) if air else (a_ > 8 and (log[i-1, 7] < .04 or ghost == 'lift' and w_ < -1) and t > .3)
             if air != was: m.geom_contype[G_] = 0 if air else 4; m.geom_conaffinity[G_] = 0 if air else 2
         fz = np.zeros(4); fp = np.zeros(3); wr = np.zeros(12); fc = fm = fo = 0.
         for c in range(d.ncon):
