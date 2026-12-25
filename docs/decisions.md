@@ -312,3 +312,13 @@ Result: **the leg helps at both paces, proven with braking counted.** 12 dogs ea
 - walk .9 m/s: none 4.83 ± .06 / 4.57 ± .03, v0.17 4.46 ± .07 / 4.31 ± .07. Easier by .37 ± .09. Peak load on the sound front leg 1.55 → 1.20.
 The older 4.61 for "none" came from fewer dogs with other starts; the worry above came from comparing across runs. Compare only within the same starts.
 Next: v0.13 and v0.19 from the same starts at both paces, so that every main version has a number under the new rules.
+### Main versions under the new rules
+12 dogs each, same starts, unseen conditions, no falls in 36 runs per group (lower is better):
+| | none | v0.13 | v0.17 | v0.19 |
+|---|---|---|---|---|
+| calm .45 m/s | 3.87 ± .06 | 3.58 ± .06 | **3.21 ± .04** | 3.28 ± .05 |
+| walk .9 m/s | 4.83 ± .06 | 4.49 ± .10 | 4.46 ± .07 | 4.59 ± .23 |
+- v0.17 beats v0.13 at the calm walk by .37 ± .07; at the ordinary walk they are equal.
+- v0.19 equals v0.17 at both paces (practised: 3.09 against 3.14 and 4.19 against 4.31, within errors) and is 54 g lighter with less spare strength. **v0.17 stays the base**, v0.19 stays the light option.
+- Dogs that never lift the leg at .9 m/s: v0.13 0, v0.17 1, v0.19 2 of 12; at the calm walk none with v0.17 and v0.19, and 2 of 12 above 90 % with v0.13.
+Next: a natural walk. With v0.17 at the calm walk the hind paws land .17 of a stride apart (.5 = in turn, as a sound dog), without a prosthesis .38. Plan, written before the run: 12 dogs with v0.17 at the calm walk, hind paws held to stepping in turn (`-turn 1`), same starts. If it costs less than two errors more, the habit is a matter of learning and training; if more, the terms that grow show what in the leg has to change.
