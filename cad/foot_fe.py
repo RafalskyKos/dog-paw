@@ -9,7 +9,7 @@ def inside(P, x, z):
     for (x0, z0), (x1, z1) in zip(P, P[1:]+P[:1]):
         if z0 != z1: c ^= ((z0 > z) != (z1 > z)) & (x < (x1-x0)*(z-z0)/(z1-z0)+x0)
     return c
-def stiffness(D, E=67., nu=.45, w=None, h=1.0, press=1.0, tilt=0.):
+def stiffness(D, E=67., nu=.45, w=None, h=1.0, press=1.0, tilt=0., shear=False):
     w = w or D.get('foot_w', 34.); P = [(p[0]-D.get('foot_x', 0), p[1]) for p in D['sole']]; xs = np.arange(-30, 40, h)+h/2; zs = np.arange(0, 66, h)+h/2; X, Z = np.meshgrid(xs, zs, indexing='ij'); m = inside(P, X, Z)
     for x, z, r in D.get('holes', []): m &= (X-x)**2+(Z-z)**2 > r*r
     for x0, x1, z0, z1 in D.get('slots', []):            # rounded slots
@@ -21,9 +21,9 @@ def stiffness(D, E=67., nu=.45, w=None, h=1.0, press=1.0, tilt=0.):
     N = 2*(nx+1)*(nz+1); K = sp.csr_matrix((np.tile(KE.ravel(), len(n)), (np.repeat(ed, 8, 1).ravel(), np.tile(ed, 8).ravel())), (N, N))
     used = np.unique(ed); U = np.zeros(N); node = np.unique(n); nxp = -30+(node//(nz+1))*h; nzp = (node % (nz+1))*h
     hold = node[(nzp >= 42) & (abs(nxp) <= 12.2)]; t = math.radians(tilt); q = nxp*math.sin(t)+nzp*math.cos(t); lo = q.min(); sole = node[q < lo+press+1.5]
-    fix = np.concatenate([2*hold, 2*hold+1, 2*sole+1]); U[2*sole+1] = press; free = np.setdiff1d(used, fix); U[free] = sl.spsolve(K[free][:, free].tocsc(), -(K[free]@U)); f = K@U
+    fix = np.concatenate([2*hold, 2*hold+1, 2*sole+1]+([2*sole] if shear else [])); U[2*sole+(0 if shear else 1)] = press; free = np.setdiff1d(used, fix); U[free] = sl.spsolve(K[free][:, free].tocsc(), -(K[free]@U)); f = K@U
     u = U[ed]; ex = ((u[:, 2]+u[:, 4])-(u[:, 0]+u[:, 6]))/2/h; ez = ((u[:, 5]+u[:, 7])-(u[:, 1]+u[:, 3]))/2/h; g = ((u[:, 4]+u[:, 6]-u[:, 0]-u[:, 2])+(u[:, 3]+u[:, 5]-u[:, 1]-u[:, 7]))/2/h
-    e = np.percentile(np.sqrt(ex**2+ez**2+g**2/2), 99.5); return f[2*sole+1].sum()/press, e/press, int(m.sum()*w*1.21e-3*h*h)
+    e = np.percentile(np.sqrt(ex**2+ez**2+g**2/2), 99.5); return f[2*sole+(0 if shear else 1)].sum()/press, e/press, int(m.sum()*w*1.21e-3*h*h)
 if __name__ == '__main__':
     D = json.loads((R/f'designs/{sys.argv[1]}.json').read_text()); E = float(sys.argv[2]) if len(sys.argv) > 2 else 67.
     for h in (1., .5):
