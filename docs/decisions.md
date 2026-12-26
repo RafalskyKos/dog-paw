@@ -403,3 +403,12 @@ Result with the plank spread over the stride, falls of 400:
 | no prosthesis, own walks | 5 | |
 v0.17 falls less than v0.19 by .019 +- .009 per pass (20 walks in pairs, 1.99 errors): by the rule not proven, but the sign is now against v0.19. Walks: .011 +- .010, no difference. v0.17 stays the base; the plank gives no reason to change the leg or to teach a special walk. A prosthesis makes a 20 mm plank somewhat riskier (13 against 5, about two errors): the leg does not see it.
 The same flaw is in the sideways push of the benchmark: always at 2.6 s, so always at one moment of the stride. The 16/1/2/2 falls of 60 are not relied on until this is repeated. Fixed test: `shove.py`, 12 moments of the stride, both sides, 45, 60 and 75 N for .12 s, 10 dogs with their own walks. Plan, written before the run: none, v0.13, v0.17, v0.19. Questions: does the prosthesis really help against a push (more than two errors against none), and to which side is v0.17 weak. That side is what the next change of the leg has to help.
+Result, share of falls over all pushes (10 dogs, 72 pushes each):
+| | all | 45 N to the missing side / other | 60 N | 75 N | against none |
+|---|---|---|---|---|---|
+| none | .297 +- .031 | .11 / .08 | .38 / .25 | .51 / .46 | |
+| v0.13 | .193 +- .018 | .03 / .01 | .19 / .09 | .54 / .30 | -.104 +- .034 |
+| v0.17 | .247 +- .031 | .05 / .03 | .25 / .17 | .57 / .41 | -.050 +- .033 |
+| v0.19 | .154 +- .028 | .02 / .03 | .13 / .10 | .35 / .29 | -.143 +- .030 |
+The benchmark (16 against 1-2 of 60) exaggerated the help of the prosthesis. For v0.13 and v0.19 it is there, for v0.17 it is not proven. The weak side is the side of the missing leg. v0.19 looks better than v0.17, but every leg has its own learned walks here, so leg and walk are mixed again.
+Next, written before the run: v0.17 and v0.19 each with the walks of the other. If v0.19 is better by more than two errors in pairs over all 20 walks, it is the leg. A foot further to the side is not tried: it was tested and rejected before.
