@@ -25,6 +25,10 @@ def gap(D, reg, P):
     return d*np.clip(1-e/w, 0, 1)**2
 def soft(reg, P):
     """softer foam at the front: soft = [x where it begins, x where it is softest, stiffness there as a share of the rest]"""
+    if reg.get('strips'):                                                     # real foam: strips across the chest, [[x where it begins, share], ...] from back to front
+        f = np.ones(len(P))
+        for x0, q in reg['strips']: f = np.where(P[:, 0] >= x0, q, f)
+        return f
     if not reg.get('soft'): return np.ones(len(P))
     a, b, f = reg['soft']; return 1-(1-f)*np.clip((P[:, 0]-a)/max(b-a, 1e-6), 0, 1)
 def solve(D, reg, F, at, k=None, strap=None, moment=None, full=False):
