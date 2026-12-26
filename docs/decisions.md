@@ -360,3 +360,16 @@ Result of v6, 690 scenes per version, set 1 / set 2 (five dogs each):
 Guess: the braking is made in stance by the swing band, which pulls the leg forward while the foot stands. Lifting the foot did not lower braking at the calm walk, which fits. Plan, written before the run: v0.17 against a swing band of .75 and .5 strength, in pairs, 12 gaits, free gait, calm and ordinary walk, 8 rounds. Accept a weaker band if at one pace it is easier by more than two errors in unseen conditions, at the other not harder by more than two, and no more dogs drag the leg.
 Result: the swing band is not the cause. Easier than v0.17 in unseen conditions: x.75 .02 ± .06 calm, −.04 ± .06 walk; x.5 .00 ± .05 calm, −.10 ± .08 walk. Braking .09 → .09 and .08 at the calm walk, .16 → .15 and .15 at the ordinary one. No falls in 60 each, dragging unchanged. The band stays.
 Two guesses about braking (scuffing, swing band) were wrong, so the next step is a measurement: at what moment of the stride and at which shoulder angle the braking arises (`sim3d/brake_where.py`, known gaits, a hint only). In the same run the plank finding of v6 is repeated on 400 new walks per version (`bench/plank.py`); rule: a real difference only if above two errors counted over dogs.
+Result of the measurement (known gaits, 36 trials per row, no relearning; net fore-aft force of the prosthesis per unit of its load, minus = brakes):
+| | calm | walk |
+|---|---|---|
+| v0.17 | −.20 | −.25 |
+| front stop −8 / 0 | −.19 / −.20 | −.24 / −.26 |
+| no joint friction | −.20 | −.25 |
+| no swing band | −.17 | −.34 |
+| elbow band fixed on the axle | −.17 | −.32 |
+| foot 15 mm back | −.16 | −.18 |
+| foot 30 mm back | −.13 | −.16 |
+The leg brakes through the whole stance and practically never pushes. A foot placed further back is the only change that lowers it at both paces with nearly the same load carried. Now the foot is 28 mm in front of the shoulder axle.
+Planks repeated, 400 new walks each: v0.17 25 falls (per dog .062 ± .026), v0.19 1 (.003 ± .002), none 12 (.030 ± .030, all one dog). The difference v0.17 − v0.19 is .060 ± .026, 2.3 errors: passes the rule, narrowly; 10 of the 25 falls are one dog. The dogs of each version learned their own walks, so it may be the walk and not the leg. A point for v0.19, not yet proof.
+Plan, written before the run: v0.17 against the foot 15 and 30 mm back, in pairs, 12 gaits, free gait, calm and ordinary walk, 8 rounds. Accept if at one pace easier by more than two errors in unseen conditions and at the other not harder by more than two, no more falls and no more dragging. The printed forearm is not redrawn yet, its weight is taken from v0.17. If accepted: draw it on the light parts of v0.19, check strength, collisions, standing and lying, then the full benchmark.
