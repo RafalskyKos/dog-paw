@@ -23,9 +23,13 @@ def gap(D, reg, P):
     f = (P[:, 0] > reg.get('front_x', 999)); e = np.where(f, np.minimum(e, (reg.get('front_ang', 999)-a)*1.45), e); g = reg.get('relief')
     if g: e = np.where((P[:, 2] < g['z'][1]) & (P[:, 1] < D['body']['c'][1]), np.minimum(e, np.hypot(np.maximum(np.maximum(g['x'][0]-P[:, 0], P[:, 0]-g['x'][1]), 0), np.maximum(g['z'][0]-P[:, 2], 0))), e)
     return d*np.clip(1-e/w, 0, 1)**2
+def soft(reg, P):
+    """softer foam at the front: soft = [x where it begins, x where it is softest, stiffness there as a share of the rest]"""
+    if not reg.get('soft'): return np.ones(len(P))
+    a, b, f = reg['soft']; return 1-(1-f)*np.clip((P[:, 0]-a)/max(b-a, 1e-6), 0, 1)
 def solve(D, reg, F, at, k=None, strap=None, moment=None, full=False):
     """k: MPa/mm of pad and skin. returns peak kPa, mean kPa, share of area used, largest shell movement mm"""
-    k = k or reg.get('k', .006); strap = strap or reg.get('strap_N', 12.); P, N, A = shell(D, reg); G = gap(D, reg, P); at = np.array(at, float); o = np.array(D['body']['c'], float); f0 = np.array(F, float)
+    k = k or reg.get('k', .006); strap = strap or reg.get('strap_N', 12.); P, N, A = shell(D, reg); G = gap(D, reg, P); k = k*soft(reg, P); at = np.array(at, float); o = np.array(D['body']['c'], float); f0 = np.array(F, float)
     J = np.array([np.c_[np.eye(3), -np.array([[0, -q[2], q[1]], [q[2], 0, -q[0]], [-q[1], q[0], 0]])] for q in P-o])      # point motion = J @ dof
     W = np.r_[f0, np.cross(at-o, f0)+(0 if moment is None else np.array(moment, float))]; K0 = np.eye(6)*1e-3; K0[3:, 3:] *= 1e4
     for xs in reg['straps']:                                                                      # strap: tension pulls both shell edges up over the back
