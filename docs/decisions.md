@@ -386,3 +386,10 @@ Result: v0.20 (foot 30 mm back, light parts) is rejected at the first check. Col
 | bad | 3 | 9 | 14 | 21 | 25 | 33 | 42 |
 With the foot nearly under the elbow the leg stands like a post, takes .6 of the body weight, pushes the dog back and it falls to the side (40 of the 42 are falls). An elbow band at .7 and .5 does not help (39, 42). Moving the elbow back too: 15 mm 11 bad, 30 mm 72 bad; moving the crank with it is worse. There is no foot position that brakes less and still lets the dog lie down as well as v0.17. The foot stays 28 mm ahead of the axle; the braking is the price of a leg that folds. Not to be retried without a different folding principle. In the simulation the dog lies down straight and does not learn to help itself; a real dog may, but that is not counted on.
 Next: planks, leg or walk. Plan, written before the run: v0.17 and v0.19 on the same 400 plank walks, once all with the walks learned with v0.17, once all with those of v0.19. If v0.19 falls less by more than two errors (paired by dog) on both, it is the leg, and v0.19 becomes the base, being also lighter and equal in the benchmark. If the falls follow the walks, it is the walk and no reason to switch.
+Result: it is the walk. Falls of 400 on the plank:
+| | walks learned with v0.17 | walks learned with v0.19 |
+|---|---|---|
+| leg v0.17 | 25 | 0 |
+| leg v0.19 | 42 | 1 |
+By the rule written before the run v0.19 does not become the base; v0.17 stays. With the v0.17 walks the light leg even falls more often (.105 +- .039 against .062 +- .026 per dog, not proven). The earlier "point for v0.19" on planks is withdrawn: it was the luck of which walk was learned.
+Next: what the safe walks have in common. If it is one plain feature, it is worth teaching to the real dog and worth asking of the leg.
