@@ -373,3 +373,10 @@ Result of the measurement (known gaits, 36 trials per row, no relearning; net fo
 The leg brakes through the whole stance and practically never pushes. A foot placed further back is the only change that lowers it at both paces with nearly the same load carried. Now the foot is 28 mm in front of the shoulder axle.
 Planks repeated, 400 new walks each: v0.17 25 falls (per dog .062 ± .026), v0.19 1 (.003 ± .002), none 12 (.030 ± .030, all one dog). The difference v0.17 − v0.19 is .060 ± .026, 2.3 errors: passes the rule, narrowly; 10 of the 25 falls are one dog. The dogs of each version learned their own walks, so it may be the walk and not the leg. A point for v0.19, not yet proof.
 Plan, written before the run: v0.17 against the foot 15 and 30 mm back, in pairs, 12 gaits, free gait, calm and ordinary walk, 8 rounds. Accept if at one pace easier by more than two errors in unseen conditions and at the other not harder by more than two, no more falls and no more dragging. The printed forearm is not redrawn yet, its weight is taken from v0.17. If accepted: draw it on the light parts of v0.19, check strength, collisions, standing and lying, then the full benchmark.
+Result: a foot 30 mm further back is accepted. Positive = easier than v0.17, 12 pairs:
+| | calm, practised | calm, unseen | walk, practised | walk, unseen |
+|---|---|---|---|---|
+| 15 mm back | .03 ± .03 | .00 ± .03 | .04 ± .03 | −.02 ± .11 |
+| 30 mm back | −.01 ± .03 | −.03 ± .04 | .12 ± .05 | .17 ± .07 |
+Braking .09 → .06 calm, .16 → .11 walk; peak on the sound front leg at walk 1.18 → 1.09; the body moves 46 → 40 mm. No falls in 60 each, dragging unchanged (1 of 12). The gain at walk is 2.5 errors with two variants at two paces tried, so it is not certain; the full benchmark on new conditions has to confirm it.
+Next, v0.20: foot 30 mm back on the light parts of v0.19. The foot now stands 20 mm in front of the elbow instead of 50, so the same elbow band resists folding about 2.5 times more. Checked before the benchmark: collisions, strength, lying down, with the band as it is and at .7 and .5.
