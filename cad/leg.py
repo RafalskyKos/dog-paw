@@ -197,6 +197,11 @@ if __name__ == "__main__":
         if len(so) != 1 or not rep["parts"][n]["valid"]: bad.append(n)
         cq.exporters.export(w, str(OUTD/f"stl/{n}.stl"), tolerance=.05, angularTolerance=.15); cq.exporters.export(w, str(OUTD/f"step/{n}.step"))
     if P.get('fore_core'): (OUTD/'print').mkdir(exist_ok=True); cq.exporters.export(forearm(False), str(OUTD/'print/forearm.stl'), tolerance=.05, angularTolerance=.15)      # for the printer: solid outline, walls and filling are set in the slicer
+    if P.get('vest', {}).get('strips'):                                       # pad of strips of different foam: a cutting template for each, from back to front
+        (OUTD/'print').mkdir(exist_ok=True); e = [-999]+[q[0] for q in P['vest']['strips']]+[999]; whole = parts['vest_pad']; cut_v = 0
+        for i, n in enumerate(('back', 'middle', 'front')[:len(e)-1]):
+            w = whole.intersect(box(e[i], e[i+1], -999, 999, -999, 999)); cut_v += sum(x.Volume() for x in w.solids().vals()); cq.exporters.export(w, str(OUTD/f'print/pad_{n}.stl'), tolerance=.05, angularTolerance=.15)
+        rep['pad_strips_lost_mm3'] = round(sum(x.Volume() for x in whole.solids().vals())-cut_v, 1)
     hw = hardware()
     for n, w in hw.items(): cq.exporters.export(w, str(OUTD/f"stl/hw_{n}.stl"), tolerance=.05)
     vol = lambda a, b: round(sum(x.Volume() for x in a.intersect(b).solids().vals()), 1)
