@@ -347,3 +347,14 @@ Pattern: a stronger elbow, a stronger swing band, other stops, a shorter leg, le
 All three let the dog lie down and get up in 66–69 of 72; these differences are too small to rank them. The three failures of v0.17 are falls to the side in three different attempts. Resting weight on the leg .06 of the body. v0.17 and v0.19 were started from the walks of v0.17, v0.13 from its own; the first row of the first run mixed v0.13 with a part of v0.17 and was thrown away.
 ### Benchmark v6
 Fixed before any score was seen: v5 scenes, limits and weights; braking costs energy; longer learning over all families of walks; five dogs. Two sets for none, v0.13, v0.17, v0.19. Rule: a version leads only if it is ahead on both sets by more than the spread between its dogs; falls are read separately.
+Result of v6, 690 scenes per version, set 1 / set 2 (five dogs each):
+| | none | v0.13 | v0.17 | v0.19 |
+|---|---|---|---|---|
+| total | 25.4 / 24.6 | 67.0 / 67.8 | **73.8 / 73.2** | 71.6 / 71.5 |
+| falls when pushed sideways, of 60 | 16 | 1 | 2 | 2 |
+| falls on a 20 mm plank, of 50 | 4 | 0 | 6 | 0 |
+| falls lying down or getting up, of 120 | 0 | 11 | 6 | 6 |
+- v0.17 leads v0.13 on both sets by more than the spread between dogs. Against v0.19 the lead (2.2 and 1.7) is within the spread: no winner. About three points of v0.19's loss come from "lie down", where a single early fall counts as full weight on the leg, although both fell 6 times. v0.17 stays the base.
+- Planks: 6 against 0 is a finding made after looking, from few falls, four of them on the same two scenes with two dogs. To be repeated on new scenes before anything is concluded.
+- Energy: no gain over three legs with any leg. At walking scenes the muscles save 12 % with v0.17 (1.321 → 1.162), braking takes .179 back. Mean braking force .038 body weight. The factor for braking comes from people, so the size of the loss is uncertain, its direction is not.
+Guess: the braking is made in stance by the swing band, which pulls the leg forward while the foot stands. Lifting the foot did not lower braking at the calm walk, which fits. Plan, written before the run: v0.17 against a swing band of .75 and .5 strength, in pairs, 12 gaits, free gait, calm and ordinary walk, 8 rounds. Accept a weaker band if at one pace it is easier by more than two errors in unseen conditions, at the other not harder by more than two, and no more dogs drag the leg.
