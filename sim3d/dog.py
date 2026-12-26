@@ -87,11 +87,11 @@ def prosthesis_xml(D, q, stl, show=False):
      {sw_}{buf}</tendon>'''
     return asset, body, tend
 
-Q0 = dict(mu=.7, vest=1., dE=0., band=1., sw=1., m=1., foot=1., short=0., slope=0., bump=0., mass=1.)
+Q0 = dict(mu=.7, vest=1., dE=0., band=1., sw=1., m=1., foot=1., short=0., slope=0., bump=0., bump_x=1.6, mass=1.)
 def build(D=None, q=None, legs=('FL', 'HL', 'HR'), stl=None, dt=.001, show=False):
     q = {**Q0, **(q or {})}; stl = Path(stl or R/(D or {}).get('parts', 'out')/'stl'); asset, body, tend = prosthesis_xml(D, q, stl, show) if D else ('', '', '')
     trunk = M0*(1-2*M_FORE-2*M_HIND)*q['mass']; sl = math.radians(q['slope'])
-    bump = f'<geom type="box" size=".012 1 {q["bump"]/2000}" pos="1.6 0 {q["bump"]/2000}" contype="2" conaffinity="5" friction="{q["mu"]}"/>' if q['bump'] else ''
+    bump = f'<geom type="box" size=".012 1 {q["bump"]/2000}" pos="{q["bump_x"]} 0 {q["bump"]/2000}" contype="2" conaffinity="5" friction="{q["mu"]}"/>' if q['bump'] else ''
     x = f'''<mujoco><compiler angle="degree"/><option timestep="{dt}" integrator="implicitfast" cone="elliptic" impratio="5" gravity="{-G*math.sin(sl):.5f} 0 {-G*math.cos(sl):.5f}"/>
     <visual><global offwidth="1280" offheight="720"/><headlight ambient=".45 .45 .45"/></visual>
     <asset>{asset}<texture type="skybox" builtin="gradient" rgb1=".93 .95 .97" rgb2=".80 .85 .90" width="64" height="64"/><texture name="t" type="2d" builtin="checker" rgb1=".82 .84 .86" rgb2=".72 .74 .77" width="200" height="200"/><material name="fl" texture="t" texrepeat="60 60"/></asset>
@@ -220,7 +220,7 @@ class Brain:
             hip, kn = d.qpos[m.jnt_qposadr[m.dof_jntid[dof[1]]]], d.qpos[m.jnt_qposadr[m.dof_jntid[dof[2]]]]
             sg = 1 if n[0] == 'F' else -1; lim = .12; tau[2] += 40*max(lim-kn*sg*-1, 0)*(-sg)                       # never locks straight or bends the wrong way
             d.qfrc_applied[dof] = np.clip(tau, -28, 28)
-    def ground(s, x): return s.bump if getattr(s, 'bump', 0) and abs(x-1.6) < .035 else 0.
+    def ground(s, x): return s.bump if getattr(s, 'bump', 0) and abs(x-getattr(s, 'bump_x', 1.6)) < .035 else 0.
 
 def stand_pose(m, d, legs, home=None):
     """bend the real legs so that the paws are on the floor under the hips, or where this dog likes to put them (home: x, y shift per leg)"""

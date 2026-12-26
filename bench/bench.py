@@ -20,9 +20,9 @@ def turn(w):
 def shove(F, t0=2.6):
     def f(t, b, d): d.xfrc_applied[b.tr][1] = F if t0 < t < t0+.12 else 0
     return f
-def bump(h):
+def bump(h, at=1.6):
     def f(t, b, d):
-        b.bump = h; x = b.com()[0]; b.ref['lift'] = b.cmd['lift'] = .055 if 1. < x < 2.15 else .035
+        b.bump = h; b.bump_x = at; x = b.com()[0]-at+1.6; b.ref['lift'] = b.cmd['lift'] = .055 if 1. < x < 2.15 else .035
     return f
 def stand(sink):
     def f(t, b, d): b.stand = True; b.ref['v'] = 0; b.ref['y'] = .009; b.ref['z'] = b.z0-sink      # weight over the middle of the three paws
@@ -56,7 +56,7 @@ def scene(a):
     x = np.array(xn if nov else x)
     if kind in ('stand', 'lie', 'hop'): x[11:] = 0      # stands level, no walking habits
     g = ad.args(x); g['period'] *= sp; g['home'] = dict(FL=(0, -.04), HL=(.02, 0), HR=(.02, 0)) if kind in ('stand', 'lie', 'hop') else g['home'];      # any three-legged dog stands with the front paw under its middle
-    f = globals()[sc[0]](sc[1]) if sc else None; box = {}
+    f = globals()[sc[0]](*sc[1:]) if sc else None; box = {}
     def s(t, b, d):
         if t == 0: b.z0 = b.com()[2]+x[11]; b.mu0 = 1
         if f: f(t, b, d)
