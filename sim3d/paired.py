@@ -6,6 +6,7 @@ from paces import *
 if __name__ == '__main__':
     a = sys.argv; opt = lambda n, d: type(d)(a[a.index(n)+1]) if n in a else d; T0 = time.time(); V = json.loads(Path(opt('-v', '')).read_text()) if '-v' in a else None; N = [a[1], *V] if V is not None else a[1:3]; B = design(a[1]); DD = {n: {**B, **V[n]} if V and n in V else design(n) for n in N}; src = a[4] if V is not None else a[3]; [vest_stiffness(D) for D in DD.values()]; p = opt('-p', 'walk'); v = PACE[p]
     G = [(n, np.clip(x, LOW, HIGH)) for n, q, x, _ in json.loads(Path(src).read_text()) if q == p and n in N]; print('starts', {n: sum(g[0] == n for g in G) for n in N}, flush=True)
+    lost = [n for n, q, *_ in json.loads(Path(src).read_text()) if q == p and n not in N]; '-drop' in a or not lost or sys.exit(f'{len(lost)} starts belong to {sorted(set(lost))}, not to the compared legs: relabel them or pass -drop')
     W = [(None, v, 1.), (dict(mu=.55, vest=.85), v*1.1, 1.)]+([(dict(bump=opt('-plank', 15.)), v, 1.)] if '-plank' in a else []); NEW = [(None, v, 1.), (dict(mu=.8, short=1.), v*.9, 1.03), (dict(mu=.6, foot=1.1), v*1.05, .97), (dict(mu=.7, short=-1.), v*.95, 1.), (dict(mu=.55, foot=.9), v*1.1, 1.02)]; f = lambda r: float(np.mean([q[0] for q in r]))
     held_back = lambda z: np.mean([t['p_floor'] for _, t in z if t] or [0]) > .9      # never lifts the leg. Time at the rear stop, used before, went blind when the stop was moved
     kind = ['start']*len(G)
