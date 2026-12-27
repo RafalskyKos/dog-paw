@@ -93,8 +93,8 @@ def prosthesis_xml(D, q, stl, show=False):
     parts = f'<geom type="box" size=".05 .03 .02" pos="{v(np.array([-.05, .05, .24])+np.array([0,-.094,0])-MO)}" mass="{(.235 if "vest_mass" not in D else D["vest_mass"])*q["m"]*I.get("vest_mass", 1.)}" contype="0" conaffinity="0" group="3"/>'
     ine = _inertial
     if D.get('full_weight'):      # metal, bearings, screws, straps and the drawn weight of cradle and vest; without it only the printed leg and a rough .235 kg on the chest
-        fw = full_weight(D, stl); k_ = q['m']*I.get('vest_mass', 1.); parts = ''.join(f'<geom type="box" size="{v(np.maximum(e*.29*3**.5, .002))}" pos="{v(c-off-MO)}" mass="{w*k_:.5f}" contype="0" conaffinity="0" group="3"/>' for n, w, c, _, e in fw['fixed'])
-        ine = lambda D, stl, n, o, sc: _with_metal(_inertial(D, stl, n, o, sc), fw[n], o, sc) if n in fw else _inertial(D, stl, n, o, sc)
+        fw = full_weight(D, stl); w_ = D['full_weight']; k_ = q['m']*I.get('vest_mass', 1.); parts = parts if w_ == 'leg' else ''.join(f'<geom type="box" size="{v(np.maximum(e*.29*3**.5, .002))}" pos="{v(c-off-MO)}" mass="{w*k_:.5f}" contype="0" conaffinity="0" group="3"/>' for n, w, c, _, e in fw['fixed'])
+        ine = lambda D, stl, n, o, sc: _with_metal(_inertial(D, stl, n, o, sc), fw[n], o, sc) if n in fw and w_ != 'chest' else _inertial(D, stl, n, o, sc)      # 'leg' and 'chest': only there, to ask which grams cost more
     asset = ''.join(f'<mesh name="{n}" file="{stl}/{n}.stl" scale=".001 .001 .001"/>' for n in ('mount', 'upper', 'forearm', 'foot', 'vest_shell')) if show else ''
     fz = f'<joint name="fz" type="slide" axis="0 0 1" stiffness="{K["kz"]*fk}" damping="{2*.2*I.get("foot_loss", 1.)*math.sqrt(K["kz"]*fk*.35):.3g}" limited="true" range="-.001 {D.get("foot_travel", 13)/1000}" solreflimit="0.004 1"/>'
     fx_ = f'<joint name="fx" type="slide" axis="1 0 0" stiffness="{K["kx"]*fk}" damping="{2*.2*math.sqrt(K["kx"]*fk*.35):.3g}" limited="true" range="-.015 .015" solreflimit="0.004 1"/>'
