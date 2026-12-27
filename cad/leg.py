@@ -60,6 +60,7 @@ def mount():
     if OUT: m = m.cut(slot.translate((0, 19.5, 0)).intersect(box(-90, 90, 16.5, 23, 150, 400)))      # inner swing band runs beside the plate
     if B:                                                                      # the axle is fixed here, bearings sit in the fork
         m = m.cut(key(5.05, 3.05, -9.6, 9.6))
+        if P.get('axle_screws'): m = m.cut(cyl(S, 7, 20, 70))                    # screw on the inner end of the axle: put in from the chest side before the vest is screwed on
         for sg in (-1, 1): m = m.cut(cyl(S, 11, *sorted((sg*9.6, sg*27.5)))).cut(crank(*sorted((sg*16.6, sg*27.5)), 1.))
     else:
         m = m.cut(cyl(S, 4.6, -20, 12))
@@ -172,10 +173,15 @@ def spacer(): return box(X-10.8, X+10.8, C-7.8, C+7.8, 42-P.get('longer', 0), 42
 def hardware():
     h = dict(shoulder_axle=cyl(S, 4, -19, 18), stop_pin=cyl((0, S[1]-16), 4, -17, 17), elbow_axle=cyl(E, 4, -20, 20),
              lever_pin=cyl(TIP, 2.5, -21.5, 21.5),
-             anchor_out=cyl(A, 2.5, -21.5, -10.2), anchor_in=cyl(A, 2.5, 10.2, 21.5), foot_bolt=cyl((X, 59), 2.5, C-19, C+19))
+             anchor_out=cyl(A, 2.5, -21.5, -10.2), anchor_in=cyl(A, 2.5, 10.2, 21.5), foot_bolt=cyl((X, 59-P.get('longer', 0)), 2.5, C-19, C+19))
     if B:
         for n in ('anchor_out', 'anchor_in'): h.pop(n)
         h.update(shoulder_axle=cyl(S, 5, 9.6, 21.5).union(cyl(S, 5, -21.5, -9.6)).union(key(5, 3, -27, 27)), elbow_axle=cyl(E, 4, -16.5, 16.5), **cranks())
+        if P.get('axle_screws'):                                              # before v0.24 the axle was round, flat in the middle, round again: it could not be pushed in
+            h['shoulder_axle'] = key(5, 3, -25.5, 25.5)
+            for g, q in (('in', 1), ('out', -1)):                             # sleeves keep the bearings in place, screws M4 with washers close both axles
+                y = lambda a, b: sorted((q*a, q*b)); h['sleeve_a_'+g] = cyl(S, 5.8, *y(9.6, 11.5)).cut(cyl(S, 5.05, -30, 30)); h['sleeve_b_'+g] = cyl(S, 6.5, *y(16.5, 22)).cut(cyl(S, 5.05, -30, 30))
+                h['axle_screw_'+g] = cyl(S, 6, *y(26, 27)).union(cyl(S, 3.8, *y(27, 29.2))); h['elbow_screw_'+g] = cyl(E, 6, *y(16.5, 17.5)).union(cyl(E, 3.8, *y(17.5, 19.7)))
     h.update(dict(front_pin=cyl(F, 2, -21.5, 21.5), link_out=cyl(L, 2, -21.5, -10.2), link_in=cyl(L, 2, 10.2, 21.5)) if OUT else dict(front_pin=cyl(F, 2, -9.5, 9.5), link_pin=cyl(L, 2, -16.5, 16.5)))
     return h
 UP, LOW = (*(() if B else ("anchor_out", "anchor_in")), "link_pin", "link_out", "link_in", "elbow_axle", "stop_pin"), ("lever_pin", "foot_bolt")
@@ -209,7 +215,10 @@ if __name__ == "__main__":
     LK = hw["link_out"].union(hw["link_in"]) if OUT else hw["link_pin"]
     pins = LK if B else hw["anchor_out"].union(hw["anchor_in"]).union(LK)
     if B:                                                                     # fixed cranks against everything that moves, the mount and the chest
-        fixed = hw["crank_out"].union(hw["crank_in"]).union(hw["band_pin_out"]).union(hw["band_pin_in"]); rep["crank"] = dict(mount=vol(fixed, parts["mount"]), skin=vol(fixed, torso(-.3)), axle_mount=vol(hw["shoulder_axle"], parts["mount"]))
+        fixed = hw["crank_out"].union(hw["crank_in"]).union(hw["band_pin_out"]).union(hw["band_pin_in"])
+        if P.get('axle_screws'):
+            for g in ('in', 'out'): fixed = fixed.union(hw['axle_screw_'+g]).union(hw['sleeve_b_'+g]); pins = pins.union(hw['elbow_screw_'+g]); LK = LK.union(hw['elbow_screw_'+g])
+        rep["crank"] = dict(mount=vol(fixed, parts["mount"]), skin=vol(fixed, torso(-.3)), axle_mount=vol(hw["shoulder_axle"], parts["mount"]))
         for t in (P['stop'][0], 0, 25, P['stop'][1]):
             rep["crank"][f"fork_{t}"] = vol(rot(parts["upper"].union(LK), S, t), fixed)
             for q in (0, 60, P['flex_max']): lp = rot(rot(low.union(hw["lever_pin"]), E, -q), S, t); rep["crank"][f"leg_{t}/{q}"] = vol(lp, fixed)

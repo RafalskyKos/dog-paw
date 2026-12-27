@@ -515,3 +515,8 @@ Result, 480 shoves per leg, share of falls: none .208+-.031, v0.21 .077+-.028, v
 ## Energy: closed for now
 Tried against braking: foot 30 and 10 mm back, weaker and stronger swing band, other rear stops, a foot lifted higher, less weight. None made walking easier without spoiling lying down. The net saving stays about zero, and its size hangs on a factor measured on people. In walking no version has been proven easier than v0.17; later versions gained in pressure of the vest, lying down and first steps.
 
+## v0.24: the leg could not be assembled, 2026-12-27
+Found while writing the assembly guide: the shoulder axle was round at both ends and flat in the middle, the hole in the cradle is flat, so it could not be pushed in from either side. All versions with the fixed crank have this fault. Nothing checked it: collisions, strength and motion were tested with every part already in its place.
+New check `cad/assemble.py`: every part is pulled out of its place in 8 straight directions against what is there when it goes in. Control: the old axle is reported as stuck. Of 20 steps only the axle failed; the foot bolt was also drawn .7 mm below its hole.
+Change: flats along the whole axle, sleeves beside the bearings, screws M4 with washers in the ends of both axles, a 14 mm hole in the cradle for the inner screw. After it: all steps free, collisions 0, a screwdriver reaches all 8 vest screws. Strength of the cradle under the recorded loads of both sets: once 5.4 and 8.4 -> 4.4 and 5.1, a million steps 5.0 -> 3.3 and 3.2, target 2. Other printed parts unchanged. The benchmark is not repeated: shape, springs and printed weight (585 g) are the same; four screws, washers and sleeves add a few grams.
+
