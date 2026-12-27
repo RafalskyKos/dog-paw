@@ -3,6 +3,9 @@ The luck of which gait a dog happened to find then cancels out. Starts should co
 usage: paired.py v0.17 v0.19 gaits.json [-p walk] [-g 10] [-w 10] [-o out.json]   gaits.json as written by paces.py
        paired.py v0.17 -v variants.json gaits.json [-each 7]: changes of one design, every one against the unchanged leg; -each 7: only 7 gaits that drag the leg and 7 that do not; -turn 1: hind paws held to stepping in turn; -plank 15: the dog also practises stepping over a plank of 15 mm"""
 from paces import *
+def own(seed):
+    """its own stream of random numbers: cma draws from the one global stream, so legs in one run got different numbers and the result depended on how many legs were compared (found 2026-12-27)"""
+    g = np.random.RandomState(seed); return lambda *n: g.standard_normal(n if n else None)
 if __name__ == '__main__':
     a = sys.argv; opt = lambda n, d: type(d)(a[a.index(n)+1]) if n in a else d; T0 = time.time(); V = json.loads(Path(opt('-v', '')).read_text()) if '-v' in a else None; N = [a[1], *V] if V is not None else a[1:3]; B = design(a[1]); DD = {n: {**B, **V[n]} if V and n in V else design(n) for n in N}; src = a[4] if V is not None else a[3]; [vest_stiffness(D) for D in DD.values()]; p = opt('-p', 'walk'); v = PACE[p]
     G = [(n, np.clip(x, LOW, HIGH)) for n, q, x, _ in json.loads(Path(src).read_text()) if q == p and n in N]; print('starts', {n: sum(g[0] == n for g in G) for n in N}, flush=True)
@@ -14,7 +17,7 @@ if __name__ == '__main__':
         with ProcessPoolExecutor(opt('-w', 10)) as ex: r = list(ex.map(one, [(DD[N[0]], ('FL', 'HL', 'HR'), x, w, 4.) for _, x in G for w in W[:2]]))
         t = ['drags' if held_back(r[2*i:2*i+2]) else 'swings' for i in range(len(G))]; k = opt('-each', 7); I = [i for c in ('drags', 'swings') for i in [j for j, u in enumerate(t) if u == c][:k]]; print('found', {c: t.count(c) for c in ('drags', 'swings')}, flush=True); G = [G[i] for i in I]; kind = [t[i] for i in I]
     HOLD = (lambda x: held(x, 'turn')) if opt('-turn', 0) else (lambda x: x); G = [(n, HOLD(x)) for n, x in G]
-    runs = [[n, i, cma.CMAEvolutionStrategy((x-LOW)/(HIGH-LOW), .05, dict(bounds=[0, 1], popsize=12, seed=i+1, verbose=-9)), (9e9, x)] for i, (_, x) in enumerate(G) for n in N]
+    runs = [[n, i, cma.CMAEvolutionStrategy((x-LOW)/(HIGH-LOW), .05, dict(bounds=[0, 1], popsize=12, seed=i+1, randn=own(i+1), verbose=-9)), (9e9, x)] for i, (_, x) in enumerate(G) for n in N]
     with ProcessPoolExecutor(opt('-w', 10)) as ex:
         def many(J, W): r = list(ex.map(one, [(DD[n], ('FL', 'HL', 'HR'), x, w, 4.) for n, x in J for w in W], chunksize=2)); k = len(W); return [r[k*i:k*i+k] for i in range(len(J))]
         for q, r in zip(runs, many([(q[0], q[3][1]) for q in runs], W)): q[3] = (f(r), q[3][1])
