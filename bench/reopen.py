@@ -1,7 +1,7 @@
 """Does a folded leg hanging in the air straighten by itself? The dog is held standing, foot off the floor, the elbow is let go fully folded from several shoulder angles, with gravity and joint friction. Straight means less than 20 degrees after 1 s.
-With variants also the lying test, falls and "stays folded" counted apart. usage: reopen.py GAITS_OF variants.json   variants as in lie_sweep.py (full designs)"""
+With variants also the lying test, falls and "stays folded" counted apart. usage: reopen.py GAITS_OF variants.json   variants as in lie_sweep.py (full designs). -new 30000,31000: lying on scenes nobody was chosen on, 72 per number"""
 from lie_test import *; import mujoco; from dog import build, Q0
-def reopen(D, frs=(0., .05, .1, .15, .2, .3)):
+def reopen(D, frs=(0., .1, .2, .3, .5, 1., 2.)):
     """largest friction, N m, at which the leg still opens from every shoulder angle; -1: not even without friction"""
     best = -1.
     for fr in frs:
@@ -12,10 +12,17 @@ def reopen(D, frs=(0., .05, .1, .15, .2, .3)):
             if np.degrees(d.qpos[e.qposadr[0]]) < -20: return best
         best = fr
     return best
+def fresh(n, c, seeds):
+    vest_stiffness(c); o = []
+    for q in seeds:
+        for f in ('', '_s1'):
+            g = json.loads((R/f'bench/results_v{VERSION}{f}/{n}.json').read_text())['gaits']
+            for k in range(3): o += [(c, g[k], g[k], s, (q, f, k, s[0]), False) for s in scenes(q+(500 if f else 0)+k*150) if s[1] == 'lie']
+    return o
 def work(j): return one(j[1]) if j[0] == 'lie' else reopen(j[1])
 if __name__ == '__main__':
     n = sys.argv[1]; V = json.loads(Path(sys.argv[2]).read_text()); J = []
-    for k, c in V.items(): J += [(k, ('lie', j)) for j in jobs(n, c)]+[(k, ('open', c))]
+    for k, c in V.items(): J += [(k, ('lie', j)) for j in (fresh(n, c, [int(q) for q in sys.argv[sys.argv.index('-new')+1].split(',')]) if '-new' in sys.argv else jobs(n, c))]+[(k, ('open', c))]
     with ProcessPoolExecutor(10) as ex: r = list(ex.map(work, [j for _, j in J], chunksize=4))
     for k in V:
         q = [x for (a, j), x in zip(J, r) if a == k and j[0] == 'lie']; o = [x for (a, j), x in zip(J, r) if a == k and j[0] == 'open'][0]
