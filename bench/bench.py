@@ -1,4 +1,5 @@
-"""BENCHMARK v7. Fixed on 2026-12-27.
+"""BENCHMARK v8. Fixed on 2026-12-27.
+v8 against v7: same scenes, limits, weights and learning, but the prosthesis weighs what it really weighs (767 g for v0.21 instead of 517: metal, bearings, screws, straps, cradle and vest as drawn). Dogs learn anew; only the dog without a prosthesis may be taken from v7 (-walks 7).
 v7 against v6: same limits, weights and learning (walks learned for v6 may be used again: -walks 6). (1) Planks and shoves come at moments spread evenly over the stride, 10 planks and 12 shoves per dog; in v6 every walk met them always in the same way, which was luck. Each kind of trouble keeps its old weight in the group "stable". (2) "Rest" is the 90th percentile of the runs in which the dog did lie down; in v6 one early fall set it to 9, though the fall is already counted.
 v6 against v5: same scenes, limits and weights. (1) A prosthesis that brakes costs the sound legs energy (adapt.braking), in learning and in the group "energy"; v5 let a dragged foot go free. (2) Dogs learn by adapt.learn_wide: v5 dogs had too little practice and luck chose the walk. (3) Five dogs instead of three. Scores of v5 and v6 must not be compared.
 v5 against v4: same scenes, limits and weights; the learning dog always practises both families of walks (front leg and prosthesis taking turns, or landing together), because v4 left that to luck and it moved the score by up to 4 points. Larger library of starting walks.
@@ -14,7 +15,7 @@ from pathlib import Path
 import numpy as np
 R = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R/'sim3d'), str(R/'cad')]
 from run import *; import adapt as ad
-VERSION = 7; DOGS = 5
+VERSION = 8; DOGS = 5
 def turn(w):
     def f(t, b, d): b.ref['yawrate'] = w if t > 2 else 0
     return f

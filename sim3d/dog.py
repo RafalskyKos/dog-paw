@@ -15,7 +15,7 @@ HIP = dict(FL=(0., .055, .263), FR=(0., -.055, .263), HL=(-.40, .055, .285), HR=
 LINK = dict(F=(.145, .150), H=(.165, .165))
 C0 = np.array([-.13, 0., .275])                       # trunk frame origin while standing
 
-def design(v): D = json.loads((R/f'designs/{v}.json').read_text()); D['parts'] = f'out/parts/{v}'; return D
+def design(v): D = json.loads((R/f'designs/{v}.json').read_text()); D['parts'] = f'out/parts/{v}'; D.setdefault('full_weight', 1); return D      # full weight for every design since benchmark v8
 
 _ic = {}
 def _inertial(D, stl, n, o, scale=1.):
