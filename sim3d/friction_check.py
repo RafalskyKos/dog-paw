@@ -3,7 +3,7 @@ usage: friction_check.py v0.21"""
 import sys; from run import *; from dog import *
 D0 = design(sys.argv[1]); vest_stiffness(D0); bad = []
 for fr in (0, .05, .1, .2, .5, 1.):
-    m = build({**D0, 'joint_friction': fr}, {**Q0}, ('FL', 'HL', 'HR')); d = mujoco.MjData(m); m.opt.gravity[:] = 0; f = m.joint('el'); o = []
+    m = build({**D0, 'joint_friction': fr}, {**Q0}, ('FL', 'HL', 'HR')); d = mujoco.MjData(m); m.opt.gravity[:] = 0; f = m.joint('el'); keep = m.dof_armature[f.dofadr[0]]; m.dof_armature[:] = 1e6; m.dof_armature[f.dofadr[0]] = keep; o = []      # everything but the elbow is frozen
     for a in (-66, -60, -50, -30):
         mujoco.mj_resetData(m, d); d.qpos[2] += 1.; d.qpos[f.qposadr[0]] = np.radians(a); mujoco.mj_forward(m, d); tq = float(d.qfrc_passive[f.dofadr[0]])
         for _ in range(1000): mujoco.mj_step(m, d)
