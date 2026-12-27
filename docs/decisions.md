@@ -510,3 +510,8 @@ Lower limit of the sole's friction reconsidered: it stays. A grippier sole fails
 
 ## Shoves with the current leg, full weight
 Written before the run: none, v0.21, v0.23, 10 dogs each with its own walks of benchmark v8, 12 moments of the stride, both sides, 45 and 60 N, new disturbances (seed 90000). Questions: does v0.23 protect against a shove better than no prosthesis (more than two errors), and is the side of the missing leg still the weak one. If v0.23 is not better than none, that becomes the next thing to improve; if it is, the topic is closed, because a foot further out was already tested and rejected. A first try with 9 moments ran out of its 4.5 minutes and gave no numbers.
+Result, 480 shoves per leg, share of falls: none .208+-.031, v0.21 .077+-.028, v0.23 .081+-.022. v0.23 against none -.127+-.043 (3.0 errors): it protects. By side, v0.23: towards the missing leg .03 at 45 N and .17 at 60 N, the other way .04 and .08; none .17/.37 and .07/.23. The side of the missing leg is still the weaker one at 60 N, but there the falls are halved. By the rule the topic is closed. Every leg has its own learned walks, so this is leg and walk together, which is what a dog would have.
+
+## Energy: closed for now
+Tried against braking: foot 30 and 10 mm back, weaker and stronger swing band, other rear stops, a foot lifted higher, less weight. None made walking easier without spoiling lying down. The net saving stays about zero, and its size hangs on a factor measured on people. In walking no version has been proven easier than v0.17; later versions gained in pressure of the vest, lying down and first steps.
+
