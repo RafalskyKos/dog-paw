@@ -31,6 +31,29 @@ def _inertial0(D, stl, n, o, scale=1.):
     I = m.moment_inertia*rho; c = m.center_mass-np.array(o)
     return f'<inertial pos="{c[0]:.5f} {c[1]:.5f} {c[2]:.5f}" mass="{abs(m.volume)*rho:.5f}" fullinertia="{I[0,0]:.3e} {I[1,1]:.3e} {I[2,2]:.3e} {I[0,1]:.3e} {I[0,2]:.3e} {I[1,2]:.3e}"/>'
 
+STEEL, ALU = 7850., 2700.; _fw = {}
+METAL = dict(fixed=(('shoulder_axle', STEEL), ('crank_in', ALU), ('crank_out', ALU), ('band_pin_in', STEEL), ('band_pin_out', STEEL), ('front_pin', STEEL)), upper=(('link_in', STEEL), ('link_out', STEEL), ('link_pin', STEEL), ('elbow_axle', STEEL), ('stop_pin', STEEL)), forearm=(('lever_pin', STEEL), ('foot_bolt', STEEL)))
+BEARING = dict(upper=('S', .005), forearm=('E', .004))      # 6800 and 688, two of each, kg a piece by catalogue
+SMALL = (('screws', .016), ('straps', .060))                # 8 screws M4 and nuts; two straps 25 mm with buckles: a guess, weigh them
+def full_weight(D, stl):
+    """every body with everything that is on it: name -> list of (kg, centre in m, inertia about it) in the frame of the drawings"""
+    k = (str(stl), json.dumps(D.get('material')), json.dumps(D['S']+D['E']))
+    if k not in _fw:
+        import trimesh
+        def one(f, rho): m = trimesh.load(stl/f'{f}.stl'); m.apply_scale(.001); return f, abs(m.volume)*rho, np.array(m.center_mass), m.moment_inertia*rho*(1 if m.volume > 0 else -1), m.extents
+        rho = lambda n: MAT[D['material'][n]]['rho']*1000 if n in D.get('material', {}) else dict(foot=1210., vest_pad=60.).get(n, 1270.*.85)
+        o = {b: [one('hw_'+n, q) for n, q in L if (stl/f'hw_{n}.stl').exists()] for b, L in METAL.items()}
+        o['fixed'] += [one(n, rho(n)) for n in ('mount', 'vest_shell', 'vest_pad') if (stl/f'{n}.stl').exists()]; o['forearm'].append(one('spacer', rho('spacer')))
+        for b, (c, w) in BEARING.items(): o[b].append(('bearings', 2*w, np.array([D[c][0], 0, D[c][1]])/1000, np.eye(3)*2*w*.012**2, np.ones(3)*.02))
+        c = np.average([q[2] for q in o['fixed']], axis=0, weights=[q[1] for q in o['fixed']]); o['fixed'] += [(n, w, c, np.eye(3)*w*.06**2, np.ones(3)*.1) for n, w in SMALL]; _fw[k] = o
+    return _fw[k]
+def _with_metal(xml, L, o, k):
+    """adds the metal to the printed part"""
+    import re
+    g = lambda n: np.array([float(q) for q in re.search(n+'="([^"]*)"', xml)[1].split()]); a = g('fullinertia'); P = [(g('mass')[0], g('pos'), np.array([[a[0], a[3], a[4]], [a[3], a[1], a[5]], [a[4], a[5], a[2]]]))]+[(w*k, c-np.array(o), I*k) for _, w, c, I, _ in L]
+    M = sum(p[0] for p in P); c = sum(p[0]*p[1] for p in P)/M; I = sum(i+w*((q-c)@(q-c)*np.eye(3)-np.outer(q-c, q-c)) for w, q, i in P)
+    return f'<inertial pos="{c[0]:.5f} {c[1]:.5f} {c[2]:.5f}" mass="{M:.5f}" fullinertia="{I[0,0]:.3e} {I[1,1]:.3e} {I[2,2]:.3e} {I[0,1]:.3e} {I[0,2]:.3e} {I[1,2]:.3e}"/>'
+
 _vs = {}
 def vest_stiffness(D):
     """how firmly the vest holds the leg: from the pad and strap model, in series with loose skin over the ribs"""
@@ -68,6 +91,10 @@ def prosthesis_xml(D, q, stl, show=False):
     mv = .45; cr = lambda k, mm: 2*.35*math.sqrt(k*kv*mm)
     vest = ''.join(ax(n, a, k, cr(k, mv), .025) for n, a, k in zip('xyz', ('1 0 0', '0 1 0', '0 0 1'), V['k']))+''.join(ax(n, a, k, cr(k, .004), 25) for n, a, k in zip('rpw', ('1 0 0', '0 1 0', '0 0 1'), V['kr']))
     parts = f'<geom type="box" size=".05 .03 .02" pos="{v(np.array([-.05, .05, .24])+np.array([0,-.094,0])-MO)}" mass="{(.235 if "vest_mass" not in D else D["vest_mass"])*q["m"]*I.get("vest_mass", 1.)}" contype="0" conaffinity="0" group="3"/>'
+    ine = _inertial
+    if D.get('full_weight'):      # metal, bearings, screws, straps and the drawn weight of cradle and vest; without it only the printed leg and a rough .235 kg on the chest
+        fw = full_weight(D, stl); k_ = q['m']*I.get('vest_mass', 1.); parts = ''.join(f'<geom type="box" size="{v(np.maximum(e*.29*3**.5, .002))}" pos="{v(c-off-MO)}" mass="{w*k_:.5f}" contype="0" conaffinity="0" group="3"/>' for n, w, c, _, e in fw['fixed'])
+        ine = lambda D, stl, n, o, sc: _with_metal(_inertial(D, stl, n, o, sc), fw[n], o, sc) if n in fw else _inertial(D, stl, n, o, sc)
     asset = ''.join(f'<mesh name="{n}" file="{stl}/{n}.stl" scale=".001 .001 .001"/>' for n in ('mount', 'upper', 'forearm', 'foot', 'vest_shell')) if show else ''
     fz = f'<joint name="fz" type="slide" axis="0 0 1" stiffness="{K["kz"]*fk}" damping="{2*.2*I.get("foot_loss", 1.)*math.sqrt(K["kz"]*fk*.35):.3g}" limited="true" range="-.001 {D.get("foot_travel", 13)/1000}" solreflimit="0.004 1"/>'
     fx_ = f'<joint name="fx" type="slide" axis="1 0 0" stiffness="{K["kx"]*fk}" damping="{2*.2*math.sqrt(K["kx"]*fk*.35):.3g}" limited="true" range="-.015 .015" solreflimit="0.004 1"/>'
@@ -75,9 +102,9 @@ def prosthesis_xml(D, q, stl, show=False):
     ya, ro = np.radians(D.get('arc', [0, 0])); axs = np.array([-math.sin(ya)*math.cos(ro), math.cos(ya)*math.cos(ro), math.sin(ro)])      # tilted shoulder axle: the foot swings along an arc
     arcj = ''.join(f'<joint name="{n}" type="hinge" axis="{a}" stiffness="{k}" damping="{.03*k}" limited="true" range="-20 20" armature="1e-5"/>' for n, a, k in zip(('bside', 'btwist'), ('1 0 0', '0 0 1'), D.get('ball', [0, 0])) if k)      # rubber ball joint: sideways and twist, N m/rad
     body = f'''<body name="mount" pos="{v(MO-C0)}">{vest}{parts}{mesh('mount', MO+off)}{mesh('vest_shell', MO+off)}<site name="sF" pos="{v(F-MO)}"/>{f'<site name="sA" pos="{v(A-MO)}"/>' if bi else ''}
-     <body name="upper" pos="{v(S-MO)}">{arcj}<joint name="sh" frictionloss="{D.get('joint_friction', 0)}" solreffriction="0.002 1" solimpfriction="0.999 0.9999 0.001" axis="{v(axs)}" limited="true" range="{lo} {hi}" damping=".02" armature="1e-5" {sj}/>{_inertial(D, stl, 'upper', (S+off), sc)}{mesh('upper', S+off)}
+     <body name="upper" pos="{v(S-MO)}">{arcj}<joint name="sh" frictionloss="{D.get('joint_friction', 0)}" solreffriction="0.002 1" solimpfriction="0.999 0.9999 0.001" axis="{v(axs)}" limited="true" range="{lo} {hi}" damping=".02" armature="1e-5" {sj}/>{ine(D, stl, 'upper', (S+off), sc)}{mesh('upper', S+off)}
       {'' if bi else f'<site name="sA" pos="{v(A-S)}"/>'}<site name="sL" pos="{v(L-S)}"/>
-      <body name="fore" pos="{v(E-S)}"><joint name="el" frictionloss="{D.get('joint_friction', 0)}" solreffriction="0.002 1" solimpfriction="0.999 0.9999 0.001" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{_inertial(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
+      <body name="fore" pos="{v(E-S)}"><joint name="el" frictionloss="{D.get('joint_friction', 0)}" solreffriction="0.002 1" solimpfriction="0.999 0.9999 0.001" axis="0 1 0" limited="true" range="-{D['flex_max']} 0" damping=".01" armature="1e-5" {sj}/>{ine(D, stl, 'forearm', (E+off), sc)}{mesh('forearm', E+off)}
        <site name="sB" pos="{v(tip-E)}"/>{bump(m((fx*.5+D['E'][0]*.5, 130), y*.5), m((fx, 66), y), .011, E)}
        <body name="foot" pos="{v(O-E)}">{fx_}{fz}{_inertial(D, stl, 'foot', (O+off+[0, 0, D.get('longer', 0)/1000]), sc*I.get('foot_mass', 1.))}{mesh('foot', O+off+[0, 0, D.get('longer', 0)/1000])}{sole}</body></body></body></body>'''
     B = D.get('buffer'); buf = f'<fixed name="buffer" stiffness="{B["k"]}" springlength="{math.radians(lo+B["deg"]):.4f} 9" damping="{B.get("c", .02)}"><joint joint="sh" coef="1"/></fixed>' if B else ''      # rubber block that catches the swinging leg before the hard stop, N m/rad
