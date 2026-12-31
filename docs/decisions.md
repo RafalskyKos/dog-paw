@@ -534,3 +534,17 @@ Result, 12 pairs, easier than v0.23: radius 45 walk practised .045+-.087, unseen
 Plan for 2, written before the run (`bench/otherdog.py`): v0.23, not retuned, against no prosthesis, walk and calm, 12 gaits each, 6 rounds of practice in the changed conditions, judged on new ones. Changes: dog 15 % lighter and heavier, foot .7 and 1.4 of its stiffness, vest and flesh .6 and 1.5, leg 10 mm too long and too short.
 Reading: help = effort without the leg minus effort with it. A change is **dangerous** if the help is gone (zero or less) at either pace, or if the dog falls in more than 5 of 60 while without the leg it does not. No dangerous change: the concept holds for errors of this size and v0.24 is the final computer model. A dangerous one: this number has to be measured on the real dog or the leg has to be made insensitive to it, and that is the next work. With 8 changes at 2 paces one or two may look bad by chance, so a dangerous one is repeated with other random numbers before anything is concluded.
 Not covered: another height or shape of chest, which needs a new drawing.
+
+Result, help of v0.23 (effort without the leg minus effort with it, 12 gaits each, new conditions):
+
+| | walk | calm |
+|---|---|---|
+| as assumed | .31+-.13 | .72+-.08 |
+| dog 15 % lighter / heavier | .25+-.11 / .39+-.07 | .66+-.09 / .71+-.09 |
+| foot .7 / 1.4 | .33+-.13 / .28+-.09 | .64+-.08 / .65+-.09 |
+| vest .6 / 1.5 | .37+-.11 / .24+-.12 | .66+-.08 / .70+-.11 |
+| leg 10 mm long / short | **.12+-.10** / .37+-.10 | .43+-.15 / .36+-.10 |
+
+No falls in any. The peak on the sound front leg drops from about 1.5 to 1.17-1.28 body weights at the walk and .92-1.09 at calm. **No dangerous change. By the rule the concept holds for errors of this size, and v0.24 is the final computer model.**
+The weakest is the length: with a leg 10 mm too long the help at the walk is not proven (1.2 errors), at calm an error of 10 mm either way costs up to half of it (.43 and .36 against .72). Weight, foot and vest shift the help by less than its error. So the length is the size to get right.
+Limits: one change at a time, never several together; walking only, not lying down, shoves or first steps; all rows start from the same 24 gaits, so they are not independent confirmations; the price of braking in the effort comes from people; same height and chest throughout.
